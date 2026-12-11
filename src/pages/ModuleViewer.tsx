@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import ModuleRouter from "@/components/ModuleRouter";
+import PresentationFormatPanel from "@/components/forge/PresentationFormatPanel";
 import VideoGenerationProgress from "@/components/VideoGenerationProgress";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -379,6 +380,8 @@ export default function ModuleViewer() {
 
           {/* Module content (uploaded PPTX renders as a narrated slideshow,
               which handles its own build trigger + progress + playback) */}
+          <PresentationFormatPanel module={module} isOwner={isOwner} />
+
           <ModuleRouter
             module={moduleData}
             moduleType={moduleType}

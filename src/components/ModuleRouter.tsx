@@ -85,6 +85,16 @@ interface ModuleRouterProps {
 function detectModuleContentType(module: any, moduleType?: string) {
   // Get the slides data - could be the module itself or nested in slides property
   const slides = module?.slides || module;
+
+  // A presentation made with Create with AI can be switched between "slides" and
+  // "narrated video". When it is set to slides, show the click-through deck even
+  // though a .pptx file (used to build the video) is also stored on the module.
+  if (slides?.viewMode === "slides") {
+    const deckSlides = Array.isArray(slides?.slides) ? slides.slides : slides?.deck?.slides;
+    if (Array.isArray(deckSlides) && deckSlides.length > 0) {
+      return { renderMode: "ai_presentation" as const, slides: deckSlides, chapters: undefined };
+    }
+  }
   
   // Check for file URL - indicates uploaded file
   const fileUrl = module?.fileUrl || slides?.fileUrl;
