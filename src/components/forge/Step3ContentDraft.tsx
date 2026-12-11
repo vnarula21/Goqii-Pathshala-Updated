@@ -1,19 +1,35 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, Sparkles, ArrowRight, AlertCircle, RefreshCw, Check, XCircle } from "lucide-react";
+import { Sparkles, ArrowRight, AlertCircle, RefreshCw, Check, XCircle, ImageIcon } from "lucide-react";
 import { UseModuleForge, FormattedOutput } from "@/hooks/useModuleForge";
-import { useInteractivePPT } from "@/hooks/useInteractivePPT";
 import { toast } from "sonner";
-import PPTPreview from "./PPTPreview";
 import ArticlePreview from "./ArticlePreview";
 import DocumentPreview from "./DocumentPreview";
 import VideoPreview from "./VideoPreview";
+import SlideGridPreview from "./slides/SlideGridPreview";
+import { normalizeSlides, withLegacyFields, slideHasImage } from "@/lib/slideSpec";
+import { imagePromptFor, useSlideImages } from "@/hooks/useSlideImages";
 
 interface Step3Props {
   forge: UseModuleForge;
+}
+
+/** Cleans up the generator's slides: one image slot per slide, an image description for each, logo attached. */
+function prepareDeck(output: FormattedOutput, logoUrl?: string, wantImages = true): FormattedOutput {
+  const slides = normalizeSlides(output.content?.slides).map((s) => {
+    // Every slide gets exactly one picture, so the text-only layout becomes bullets + image.
+    let slide = s.layout === "bullets-full" && wantImages ? { ...s, layout: "bullets-with-image" as const, hideImage: false } : s;
+    if (!wantImages) slide = { ...slide, hideImage: true };
+    else if (!slide.imageSuggestion?.trim()) slide = { ...slide, imageSuggestion: imagePromptFor(slide) };
+    return slide;
+  });
+  return {
+    ...output,
+    content: { ...output.content, slides: withLegacyFields(slides), ...(logoUrl ? { logoUrl } : {}) },
+  };
 }
 
 export default function Step3ContentDraft({ forge }: Step3Props) {
@@ -21,66 +37,72 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
   const [generatedOutput, setGeneratedOutput] = useState<FormattedOutput | null>(forge.module.formattedOutput);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const cancelledRef = useRef(false);
-  const interactivePPT = useInteractivePPT();
+  const outputRef = useRef<FormattedOutput | null>(forge.module.formattedOutput);
+  const images = useSlideImages();
 
   const inputs = forge.module.forgeInputs;
   const selectedFormat = inputs?.format || "PPT";
-  const enableNarration = inputs?.enableNarration ?? false;
+  const wantImages = inputs?.imagesRequired !== false;
 
-  const mapSlidesToOutput = useCallback((slides: any[], base?: FormattedOutput): FormattedOutput => {
-    return {
-      type: "PPT",
-      content: {
-        slides: slides.map(s => ({
-          slideNumber: s.slide_number,
-          title: s.title,
-          bulletPoints: s.content_points,
-          speakerNotes: s.narration_text,
-          narration_text: s.narration_text,
-          imageSuggestion: s.imageSuggestion,
-          imageUrl: s.imageUrl,
-        })),
-        isInteractivePPT: true,
-      },
-      preferences: base?.preferences ?? { ...inputs?.formatPreferences, enableNarration: true, voiceId: inputs?.narrationVoice } as any,
-    };
-  }, [inputs]);
+  const setOutput = (o: FormattedOutput) => {
+    outputRef.current = o;
+    setGeneratedOutput(o);
+    forge.saveFormattedOutput(o);
+  };
+
+  /** Fills any slide that has an image slot but no picture. Pictures that already exist are kept. */
+  const fillImages = async () => {
+    const current = outputRef.current;
+    if (!current || current.type !== "PPT") return;
+    const slides = normalizeSlides(current.content?.slides);
+    const { failed } = await images.generateMissing(slides, (slideId, url) => {
+      const latest = outputRef.current;
+      if (!latest) return;
+      const updated = normalizeSlides(latest.content?.slides).map((s) => (s.id === slideId ? { ...s, imageUrl: url } : s));
+      setOutput({ ...latest, content: { ...latest.content, slides: withLegacyFields(updated) } });
+    });
+    if (failed > 0) {
+      toast.warning(`${failed} image${failed > 1 ? "s" : ""} could not be created. You can retry them, or generate them one by one in the next step.`);
+    } else if (slides.some((s) => slideHasImage(s) && !s.imageUrl)) {
+      toast.success("Images created. Review them in the next step.");
+    }
+  };
 
   const handleGenerate = async () => {
     if (!inputs) {
       toast.error("Module inputs not found");
       return;
     }
+    if (
+      generatedOutput?.type === "PPT" &&
+      !window.confirm("This creates the slides and all images again and replaces what you have now. Continue?")
+    ) {
+      return;
+    }
 
     setIsGenerating(true);
     setGenerationError(null);
     setGeneratedOutput(null);
+    outputRef.current = null;
     cancelledRef.current = false;
 
     try {
-      let finalOutput: FormattedOutput;
+      let finalOutput = await forge.generateFinalModule(
+        selectedFormat,
+        inputs.formatPreferences,
+        forge.module.approvedPrompt || undefined,
+      );
+      if (cancelledRef.current) return;
+      if (selectedFormat === "PPT") finalOutput = prepareDeck(finalOutput, inputs.logoUrl, wantImages);
 
-      if (selectedFormat === "PPT" && enableNarration) {
-        const contentSource = forge.module.approvedPrompt || "";
-        const slides = await interactivePPT.generateInteractivePPT(
-          contentSource,
-          inputs.formatPreferences?.numberOfSlides || 10,
-          inputs.imagesRequired,
-        );
-        if (cancelledRef.current) return;
-        finalOutput = mapSlidesToOutput(slides);
+      setOutput(finalOutput);
+      setIsGenerating(false);
+
+      if (selectedFormat === "PPT" && wantImages) {
+        await fillImages();
       } else {
-        finalOutput = await forge.generateFinalModule(
-          selectedFormat,
-          inputs.formatPreferences,
-          forge.module.approvedPrompt || undefined,
-        );
-        if (cancelledRef.current) return;
+        toast.success("Content generated! Review and edit it in the next step.");
       }
-
-      setGeneratedOutput(finalOutput);
-      forge.saveFormattedOutput(finalOutput);
-      toast.success("Content generated! Add images in the next step.");
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to generate module";
       setGenerationError(errorMessage);
@@ -96,16 +118,19 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
   };
 
   const handleContinue = () => {
-    if (generatedOutput) {
-      forge.setCurrentStep(4);
-    }
+    if (generatedOutput) forge.setCurrentStep(4);
   };
+
+  const missingImages =
+    generatedOutput?.type === "PPT"
+      ? normalizeSlides(generatedOutput.content?.slides).filter((s) => slideHasImage(s) && !s.imageUrl).length
+      : 0;
 
   const renderPreview = () => {
     if (!generatedOutput) return null;
     switch (generatedOutput.type) {
       case "PPT":
-        return <PPTPreview content={generatedOutput.content} />;
+        return <SlideGridPreview content={generatedOutput.content} />;
       case "Article":
         return <ArticlePreview content={generatedOutput.content} />;
       case "Document":
@@ -123,9 +148,9 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
         <div className="flex flex-col items-center text-center space-y-5">
           <Sparkles className="h-12 w-12 text-primary animate-pulse" />
           <div className="space-y-1">
-            <p className="text-lg font-semibold">Generating content...</p>
+            <p className="text-lg font-semibold">Writing your {selectedFormat === "PPT" ? "slides" : "module"}...</p>
             <p className="text-sm text-muted-foreground">
-              Please wait while AI writes your module. Images can be added in the next step.
+              {selectedFormat === "PPT" && wantImages ? "Pictures for every slide are created right after the text." : "This usually takes under a minute."}
             </p>
           </div>
           <div className="w-full max-w-xs">
@@ -139,12 +164,38 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
     </Card>
   );
 
+  const renderImageProgress = () => {
+    const { total, done, failed } = images.progress;
+    const finished = done + failed;
+    return (
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ImageIcon className="h-5 w-5 text-primary animate-pulse" />
+              <p className="font-medium">
+                Creating images: {finished} of {total}
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={images.cancel} className="gap-1 text-muted-foreground">
+              <XCircle className="h-4 w-4" /> Stop
+            </Button>
+          </div>
+          <Progress value={total ? (finished / total) * 100 : 0} className="h-2" />
+          <p className="text-xs text-muted-foreground">
+            Each picture appears in the preview below as soon as it is ready. You can regenerate any single one in the next step.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold mb-1">Generate Module</h2>
         <p className="text-sm text-muted-foreground">
-          AI will create your {selectedFormat} content. You'll choose images in the Edit step.
+          AI will create your {selectedFormat} content{selectedFormat === "PPT" && wantImages ? " with one image per slide" : ""}.
           {inputs?.includeQuiz && " • Quiz will be generated in the next step"}
           {inputs?.includeAssignments && " • Assignments will be generated in the next step"}
         </p>
@@ -160,7 +211,6 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
                 <p className="text-sm text-muted-foreground">
                   Format: {selectedFormat}
                   {selectedFormat === "PPT" && ` • ${inputs?.formatPreferences?.numberOfSlides || 10} slides`}
-                  {selectedFormat === "PPT" && enableNarration && " • With narration"}
                   {selectedFormat === "Article" && ` • ${inputs?.formatPreferences?.readingLength || "Medium"} length`}
                 </p>
               </div>
@@ -173,6 +223,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
       )}
 
       {isGenerating && renderGeneratingUI()}
+      {images.isRunning && renderImageProgress()}
 
       {generationError && (
         <Alert variant="destructive">
@@ -188,6 +239,21 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
 
       {generatedOutput && !isGenerating && (
         <>
+          {missingImages > 0 && !images.isRunning && (
+            <Alert>
+              <ImageIcon className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-3">
+                <span>
+                  {missingImages} slide{missingImages > 1 ? "s have" : " has"} no image yet.
+                  {images.lastError ? ` Last error: ${images.lastError}` : ""}
+                </span>
+                <Button variant="outline" size="sm" onClick={fillImages}>
+                  <RefreshCw className="h-4 w-4 mr-1" /> Create missing images
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -199,10 +265,10 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
           </Card>
 
           <div className="flex justify-between">
-            <Button variant="outline" onClick={handleGenerate} disabled={isGenerating}>
-              <RefreshCw className="mr-2 h-4 w-4" /> Regenerate
+            <Button variant="outline" onClick={handleGenerate} disabled={isGenerating || images.isRunning}>
+              <RefreshCw className="mr-2 h-4 w-4" /> Regenerate everything
             </Button>
-            <Button onClick={handleContinue} size="lg">
+            <Button onClick={handleContinue} size="lg" disabled={images.isRunning}>
               Continue to Edit & Review
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
