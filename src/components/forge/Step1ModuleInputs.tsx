@@ -8,9 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Sparkles, Presentation, FileText, BookOpen, Video, ChevronDown, HelpCircle, ClipboardList, Check, Mic, ImagePlus, X } from "lucide-react";
+import { Loader2, Sparkles, Presentation, FileText, BookOpen, Video, ChevronDown, HelpCircle, ClipboardList, Check, ImagePlus, X } from "lucide-react";
 import { UseModuleForge, ForgeInputs, FormatType } from "@/hooks/useModuleForge";
-import { ELEVENLABS_VOICES } from "@/hooks/useInteractivePPT";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -79,8 +78,6 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
   // PPT preferences
   const [numberOfSlides, setNumberOfSlides] = useState(existingInputs?.formatPreferences?.numberOfSlides || 10);
   const [includeSpeakerNotes, setIncludeSpeakerNotes] = useState(existingInputs?.formatPreferences?.includeSpeakerNotes ?? true);
-  const [enableNarration, setEnableNarration] = useState(existingInputs?.enableNarration ?? false);
-  const [selectedVoice, setSelectedVoice] = useState(existingInputs?.narrationVoice || ELEVENLABS_VOICES[0].id);
 
   // Article preferences
   const [readingLength, setReadingLength] = useState<"Short" | "Medium" | "Long">(
@@ -168,8 +165,6 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
         rubricRequired,
       } : undefined,
       logoUrl: addLogo && logoUrl ? logoUrl : undefined,
-      enableNarration: selectedFormat === "PPT" ? enableNarration : undefined,
-      narrationVoice: selectedFormat === "PPT" && enableNarration ? selectedVoice : undefined,
     };
 
     setIsGenerating(true);
@@ -206,33 +201,6 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
                 <Switch checked={imagesRequired} onCheckedChange={setImagesRequired} />
                 <Label>Generate Images</Label>
               </div>
-            </div>
-            <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
-              <div className="flex items-center gap-3">
-                <Switch checked={enableNarration} onCheckedChange={setEnableNarration} />
-                <div className="flex items-center gap-2">
-                  <Mic className="h-4 w-4 text-primary" />
-                  <Label className="font-medium">Enable Narration (Interactive PPT)</Label>
-                </div>
-              </div>
-              {enableNarration && (
-                <div>
-                  <Label className="text-sm">Voice</Label>
-                  <Select value={selectedVoice} onValueChange={setSelectedVoice}>
-                    <SelectTrigger className="w-48">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ELEVENLABS_VOICES.map(v => (
-                        <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Each slide will get AI-generated narration converted to audio.
-                  </p>
-                </div>
-              )}
             </div>
           </div>
         );
