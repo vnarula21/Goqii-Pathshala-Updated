@@ -23,6 +23,8 @@ export interface ForgeInputs {
   // Interactive PPT
   enableNarration?: boolean;
   narrationVoice?: string;
+  /** Optional organisation logo (public URL) placed on generated modules. */
+  logoUrl?: string;
 }
 
 export interface QuizQuestion {

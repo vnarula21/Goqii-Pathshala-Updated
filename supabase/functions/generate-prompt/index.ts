@@ -80,16 +80,17 @@ serve(async (req) => {
     let formatGuidance = "";
     if (format === "PPT") {
       const slideCount = formatPreferences?.numberOfSlides || 10;
+      const wantNotes = !!formatPreferences?.includeSpeakerNotes;
       formatGuidance = `
 FORMAT: Presentation (${slideCount} slides)
-Structure the outline as ${slideCount} slides:
+Structure the outline as exactly ${slideCount} slides, numbered "Slide 1" to "Slide ${slideCount}":
 - Slide 1: Title slide with module title and a one-line subtitle
 - Slides 2-${slideCount - 1}: Content slides. For each slide write:
-  - Slide title
-  - 4-6 key points to cover (write the actual points, not instructions)
+  - Slide title (max 8 words)
+  - 3-5 short key points (each under 15 words, written as the actual point, not an instruction)
   - If the slide compares two things, label them as "Left column" and "Right column"
 - Slide ${slideCount}: Summary slide with 3-5 key takeaways
-${formatPreferences?.includeSpeakerNotes ? "- Include a one-line speaker note hint per slide" : ""}`;
+${wantNotes ? `- For EVERY slide add "Speaker notes:" with 2-4 sentences (about 40-70 words) written exactly as the presenter would say it aloud, in a natural, conversational spoken tone. The notes expand on the slide points and must not just repeat them. They will be used as the narration script, so no stage directions, no brackets, no "click next".` : ""}`;
     } else if (format === "Article") {
       formatGuidance = `
 FORMAT: Article (${formatPreferences?.readingLength || "Medium"} length)
@@ -193,10 +194,13 @@ KEY TAKEAWAYS:
 - [Takeaway 2]
 - [Takeaway 3]
 
-${imagesRequired ? `IMAGE PLAN (separate from content — these are descriptions for AI image generation):
+${imagesRequired ? (format === "PPT" ? `IMAGE PLAN (separate from content — one description per slide, for AI image generation):
+- Slide 1 image: [description]
+- Slide 2 image: [description]
+(Exactly one image per slide, same count as the slides. No text, letters or numbers inside any image.)` : `IMAGE PLAN (separate from content — these are descriptions for AI image generation):
 - Image 1: [description of the image to generate]
 - Image 2: [description]
-(Include 6-10 image descriptions relevant to the content)` : ""}
+(Include 6-10 image descriptions relevant to the content. No text, letters or numbers inside any image.)`) : ""}
 
 Write the brief now. Remember: actual content, not instructions.`;
 

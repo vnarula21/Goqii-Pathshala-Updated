@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,10 +8,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Sparkles, Presentation, FileText, BookOpen, Video, ChevronDown, HelpCircle, ClipboardList, Check, Mic } from "lucide-react";
+import { Loader2, Sparkles, Presentation, FileText, BookOpen, Video, ChevronDown, HelpCircle, ClipboardList, Check, Mic, ImagePlus, X } from "lucide-react";
 import { UseModuleForge, ForgeInputs, FormatType } from "@/hooks/useModuleForge";
 import { ELEVENLABS_VOICES } from "@/hooks/useInteractivePPT";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Step1Props {
   forge: UseModuleForge;
@@ -26,6 +28,43 @@ const formatOptions = [
 
 export default function Step1ModuleInputs({ forge }: Step1Props) {
   const existingInputs = forge.module.forgeInputs;
+  const { user } = useAuth();
+
+  // Optional company logo (placed on generated slides / article / document headers)
+  const [addLogo, setAddLogo] = useState(!!existingInputs?.logoUrl);
+  const [logoUrl, setLogoUrl] = useState<string>(existingInputs?.logoUrl || "");
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(file.type)) {
+      toast.error("Please upload a PNG, JPG, WebP or SVG logo");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Logo must be smaller than 2 MB");
+      return;
+    }
+    setIsUploadingLogo(true);
+    try {
+      const ext = file.name.split(".").pop() || "png";
+      // First folder must be the user id (storage policy)
+      const path = `${user.id}/forge-logos/${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from("module-files").upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      const { data } = supabase.storage.from("module-files").getPublicUrl(path);
+      setLogoUrl(data.publicUrl);
+      toast.success("Logo uploaded");
+    } catch (err) {
+      console.error(err);
+      toast.error("Logo upload failed");
+    } finally {
+      setIsUploadingLogo(false);
+      if (logoInputRef.current) logoInputRef.current.value = "";
+    }
+  };
   
   // Topic details
   const [topic, setTopic] = useState(existingInputs?.topic || "");
@@ -102,6 +141,10 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
       toast.error("Please fill in all required fields");
       return;
     }
+    if (addLogo && !logoUrl) {
+      toast.error("Upload your logo, or switch off 'Add company logo'");
+      return;
+    }
 
     const inputs: ForgeInputs = {
       topic,
@@ -124,6 +167,7 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
         type: assignmentType,
         rubricRequired,
       } : undefined,
+      logoUrl: addLogo && logoUrl ? logoUrl : undefined,
       enableNarration: selectedFormat === "PPT" ? enableNarration : undefined,
       narrationVoice: selectedFormat === "PPT" && enableNarration ? selectedVoice : undefined,
     };
@@ -153,7 +197,10 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
               </div>
               <div className="flex items-center gap-2 pt-6">
                 <Switch checked={includeSpeakerNotes} onCheckedChange={setIncludeSpeakerNotes} />
-                <Label>Speaker Notes</Label>
+                <div>
+                  <Label>Speaker Notes</Label>
+                  <p className="text-xs text-muted-foreground">Written into the prompt for every slide</p>
+                </div>
               </div>
               <div className="flex items-center gap-2 pt-6">
                 <Switch checked={imagesRequired} onCheckedChange={setImagesRequired} />
@@ -330,6 +377,42 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
           </Select>
         </div>
       </div>
+
+      {/* Company logo (optional) */}
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <Switch checked={addLogo} onCheckedChange={(v) => { setAddLogo(v); if (!v) setLogoUrl(""); }} />
+            <div>
+              <Label className="font-medium">Add company logo</Label>
+              <p className="text-xs text-muted-foreground">Shown on the slides, article and document you generate</p>
+            </div>
+          </div>
+          {addLogo && (
+            <div className="flex items-center gap-4">
+              {logoUrl ? (
+                <div className="relative border rounded-md bg-white p-2">
+                  <img src={logoUrl} alt="Company logo" className="h-14 max-w-[160px] object-contain" />
+                  <button
+                    type="button"
+                    onClick={() => setLogoUrl("")}
+                    className="absolute -top-2 -right-2 rounded-full bg-destructive text-destructive-foreground p-0.5"
+                    aria-label="Remove logo"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : null}
+              <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleLogoUpload} />
+              <Button type="button" variant="outline" size="sm" disabled={isUploadingLogo} onClick={() => logoInputRef.current?.click()}>
+                {isUploadingLogo ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ImagePlus className="h-4 w-4 mr-2" />}
+                {logoUrl ? "Replace logo" : "Upload logo"}
+              </Button>
+              <span className="text-xs text-muted-foreground">PNG, JPG, WebP or SVG, up to 2 MB</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Section 2: Output Format */}
       <Collapsible open={formatOpen} onOpenChange={setFormatOpen}>
