@@ -356,7 +356,7 @@ export default function PresentationModuleDisplay({ module, savedModuleId, timeL
           </div>
 
           <div className="flex items-center gap-1">
-            {!isLearner && (
+            {!isLearner ? (
               <>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentSlide(prev => Math.max(0, prev - 1))} disabled={currentSlide === 0}>
                   <ChevronLeft className="h-4 w-4" />
@@ -365,6 +365,18 @@ export default function PresentationModuleDisplay({ module, savedModuleId, timeL
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </>
+            ) : (
+              // Learners move forward one slide at a time (no going back or jumping ahead),
+              // otherwise a click-through deck with no audio could never be finished.
+              <Button
+                variant="default"
+                size="sm"
+                className="h-8 gap-1"
+                onClick={() => setCurrentSlide(prev => Math.min(allSlides.length - 1, prev + 1))}
+                disabled={currentSlide === allSlides.length - 1}
+              >
+                Next slide <ChevronRight className="h-4 w-4" />
+              </Button>
             )}
 
             <div className="flex items-center gap-1 mx-2">
