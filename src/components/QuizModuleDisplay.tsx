@@ -22,9 +22,16 @@ const normalizeQuestionType = (type: string): string => {
     "fillInBlank": "fill_blank",
     "shortAnswer": "short_answer",
     "matchColumn": "match_column",
+    // The Create-with-AI quiz generator writes these two spellings.
+    "true-false": "true_false",
+    "True-False": "true_false",
+    "scenario": "multiple_choice",
+    "Scenario": "multiple_choice",
   };
   return typeMap[type] || type;
 };
+
+const KNOWN_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "fill_blank", "match_column", "sequence", "hotspot"]);
 
 interface QuizModuleDisplayProps {
   module: {
@@ -64,7 +71,14 @@ export default function QuizModuleDisplay({
   const questions = rawQuestions.map((q: any, idx: number) => ({
     ...q,
     id: q.id || `q-${idx}`,
-    type: normalizeQuestionType(q.type || "multiple_choice"),
+    type: (() => {
+      const t = normalizeQuestionType(q.type || "multiple_choice");
+      if (KNOWN_TYPES.has(t)) return t;
+      // Unknown type: still show something answerable instead of a blank question.
+      if (Array.isArray(q.options) && q.options.length > 0) return "multiple_choice";
+      if (typeof q.correctAnswer === "string" && /^(true|false)$/i.test(q.correctAnswer.trim())) return "true_false";
+      return t;
+    })(),
     points: q.points ?? 1,
   }));
 
