@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { validateFile } from "@/lib/fileValidation";
+import { useAuth } from "@/hooks/useAuth";
 
 interface EditableImageProps {
   imageUrl?: string;
@@ -16,6 +17,8 @@ interface EditableImageProps {
   imageSuggestion?: string;
   contextLabel?: string;
   onRemoveSlot?: () => void;
+  /** When set, regenerate uses this text (e.g. an externally edited image description). */
+  promptValue?: string;
 }
 
 export default function EditableImage({
@@ -27,7 +30,9 @@ export default function EditableImage({
   imageSuggestion,
   contextLabel,
   onRemoveSlot,
+  promptValue,
 }: EditableImageProps) {
+  const { user } = useAuth();
   const [isUploading, setIsUploading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -55,7 +60,8 @@ export default function EditableImage({
     try {
       const fileExt = file.name.split(".").pop();
       const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = `forge-images/${fileName}`;
+      // First folder must be the user id - the storage policy only allows uploads there.
+      const filePath = `${user?.id ?? "anonymous"}/forge-images/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("module-files")
@@ -76,7 +82,7 @@ export default function EditableImage({
   };
 
   const handleGenerate = async (promptOverride?: string) => {
-    const prompt = (promptOverride ?? customPrompt ?? imageSuggestion ?? "").trim();
+    const prompt = (promptOverride ?? promptValue ?? customPrompt ?? imageSuggestion ?? "").trim();
     if (!prompt) {
       setShowPromptEditor(true);
       toast.info("Add a description for the image first.");

@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Pencil, ChevronDown, HelpCircle, ClipboardList, Loader2, ArrowRight } from "lucide-react";
 import { UseModuleForge } from "@/hooks/useModuleForge";
 import { useContentHistory } from "@/hooks/useContentHistory";
-import EditablePPTPreview from "./EditablePPTPreview";
+import SlideEditor from "./slides/SlideEditor";
 import EditableArticlePreview from "./EditableArticlePreview";
 import EditableDocumentPreview from "./EditableDocumentPreview";
 import EditableVideoPreview from "./EditableVideoPreview";
@@ -79,7 +79,7 @@ export default function Step4FinalizeModule({ forge }: Step4Props) {
     if (!module.formattedOutput) return null;
     switch (module.formattedOutput.type) {
       case "PPT":
-        return <EditablePPTPreview content={module.formattedOutput.content} onContentChange={handleContentChange} />;
+        return <SlideEditor content={module.formattedOutput.content} onContentChange={handleContentChange} logoUrl={inputs?.logoUrl} />;
       case "Article":
         return <EditableArticlePreview content={module.formattedOutput.content} onContentChange={handleContentChange} />;
       case "Document":
