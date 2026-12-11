@@ -40,7 +40,7 @@ export default function SlideEditor({ content, onContentChange, logoUrl }: Slide
   const slide = slides[idx];
 
   const commit = (next: DeckSlide[]) => {
-    onContentChange({ ...content, ...(effectiveLogo ? { logoUrl: effectiveLogo } : {}), slides: withLegacyFields(next) });
+    onContentChange({ ...content, ...(effectiveLogo ? { logoUrl: effectiveLogo } : {}), slides: withLegacyFields(next, effectiveLogo) });
   };
 
   const updateSlide = (updates: Partial<DeckSlide>) => {

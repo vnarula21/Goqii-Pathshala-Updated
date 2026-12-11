@@ -260,9 +260,11 @@ export function normalizeSlides(rawSlides: any[] | undefined): DeckSlide[] {
  * Keeps `bulletPoints` populated for every layout so older viewers that only
  * know "title + bulletPoints + image" still show the slide's text.
  */
-export function withLegacyFields(slides: DeckSlide[]): DeckSlide[] {
+export function withLegacyFields(slides: DeckSlide[], logoUrl?: string): DeckSlide[] {
   return slides.map((s, i) => {
-    const out: DeckSlide = { ...s, slideNumber: i + 1 };
+    // v2 marks slides made with the fixed slide design, so viewers draw them with it.
+    const out: DeckSlide = { ...s, slideNumber: i + 1, v2: true };
+    if (logoUrl) out.logoUrl = logoUrl;
     if (s.layout !== "bullets-with-image" && s.layout !== "bullets-full") {
       out.bulletPoints = slideItems(s);
     }

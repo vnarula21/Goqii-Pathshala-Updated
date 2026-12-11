@@ -1,4 +1,5 @@
 import { ImageIcon } from "lucide-react";
+import DeckSlideView from "@/components/forge/slides/DeckSlideView";
 
 function sanitizeBullet(text: string): string {
   if (!text) return text;
@@ -208,6 +209,8 @@ function SummaryLayout({ slide, isFullscreen }: { slide: SlideData; isFullscreen
 }
 
 export default function SlideRenderer({ slide, currentSlide, isFullscreen }: SlideRendererProps) {
+  // Slides made with the fixed slide design are drawn exactly as they were edited.
+  if ((slide as any).v2) return <DeckSlideView slide={slide as any} isFullscreen={isFullscreen} />;
   if (!slide) {
     return (
       <div className="flex-1 flex items-center justify-center">

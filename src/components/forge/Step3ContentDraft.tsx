@@ -28,7 +28,7 @@ function prepareDeck(output: FormattedOutput, logoUrl?: string, wantImages = tru
   });
   return {
     ...output,
-    content: { ...output.content, slides: withLegacyFields(slides), ...(logoUrl ? { logoUrl } : {}) },
+    content: { ...output.content, slides: withLegacyFields(slides, logoUrl), ...(logoUrl ? { logoUrl } : {}) },
   };
 }
 
@@ -59,7 +59,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
       const latest = outputRef.current;
       if (!latest) return;
       const updated = normalizeSlides(latest.content?.slides).map((s) => (s.id === slideId ? { ...s, imageUrl: url } : s));
-      setOutput({ ...latest, content: { ...latest.content, slides: withLegacyFields(updated) } });
+      setOutput({ ...latest, content: { ...latest.content, slides: withLegacyFields(updated, latest.content?.logoUrl) } });
     });
     if (failed > 0) {
       toast.warning(`${failed} image${failed > 1 ? "s" : ""} could not be created. You can retry them, or generate them one by one in the next step.`);

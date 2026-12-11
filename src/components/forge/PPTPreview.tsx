@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
+import DeckSlideView from "./slides/DeckSlideView";
 
 function sanitizeBullet(text: string): string {
   if (!text) return text;
@@ -54,6 +55,26 @@ export default function PPTPreview({ content }: PPTPreviewProps) {
     return (
       <div className="text-center py-8 text-muted-foreground">
         No slides generated yet
+      </div>
+    );
+  }
+
+  // Slides made with the fixed slide design are shown exactly as edited.
+  if ((slides[0] as any)?.v2) {
+    const cur = slides[Math.min(currentSlide, slides.length - 1)] as any;
+    return (
+      <div className="space-y-3">
+        <DeckSlideView slide={cur} />
+        <div className="flex items-center justify-between">
+          <Button variant="outline" size="sm" disabled={currentSlide === 0} onClick={() => setCurrentSlide((c) => Math.max(0, c - 1))}>
+            <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+          </Button>
+          <span className="text-xs text-muted-foreground">Slide {currentSlide + 1} of {slides.length}</span>
+          <Button variant="outline" size="sm" disabled={currentSlide >= slides.length - 1} onClick={() => setCurrentSlide((c) => Math.min(slides.length - 1, c + 1))}>
+            Next <ChevronRight className="h-4 w-4 ml-1" />
+          </Button>
+        </div>
+        {cur.speakerNotes && <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2"><b>Speaker notes:</b> {cur.speakerNotes}</p>}
       </div>
     );
   }

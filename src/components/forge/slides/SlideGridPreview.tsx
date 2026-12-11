@@ -6,7 +6,7 @@ function Cell({ slide, index, logoUrl }: { slide: DeckSlide; index: number; logo
   return (
     <div className="space-y-1">
       <div ref={ref} className="rounded-md overflow-hidden border shadow-sm bg-white">
-        <SlideCanvas slide={slide} logoUrl={logoUrl} width={width} />
+        <SlideCanvas slide={slide} logoUrl={logoUrl || slide.logoUrl} width={width} />
       </div>
       <p className="text-[11px] text-muted-foreground">Slide {index + 1}</p>
     </div>

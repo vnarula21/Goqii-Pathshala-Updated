@@ -338,7 +338,7 @@ export default function SlideCanvas({ slide, logoUrl, width, onChange, onImageCl
         )}
 
         {b.image && (
-          <ImageBox box={b.image} url={slide.imageUrl} hint={slide.imageSuggestion} rounded={isCover ? 24 : 14} onClick={onImageClick} />
+          <ImageBox box={b.image} url={slide.imageUrl} hint={slide.imageSuggestion} rounded={0} onClick={onImageClick} />
         )}
       </div>
     </div>

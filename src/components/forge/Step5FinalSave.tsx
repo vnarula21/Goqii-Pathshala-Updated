@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,11 +12,13 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Save, CheckCircle, FileText, HelpCircle, ClipboardList, ChevronDown, AlertCircle, Mic, Volume2, Headphones, X } from "lucide-react";
+import { Loader2, Save, CheckCircle, FileText, HelpCircle, ClipboardList, ChevronDown, AlertCircle, Mic, Volume2, Headphones, X, Presentation, Video, Download } from "lucide-react";
 import { UseModuleForge } from "@/hooks/useModuleForge";
 import { useInteractivePPT, ELEVENLABS_VOICES, type AudioResult } from "@/hooks/useInteractivePPT";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { buildPptx, browserPrepareImage, browserCoverBackground } from "@/lib/buildPptx";
 
 interface Step5Props {
   forge: UseModuleForge;
@@ -168,6 +171,92 @@ export default function Step5FinalSave({ forge }: Step5Props) {
     setAudioStatus("failed");
   }, []);
 
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [saveMode, setSaveMode] = useState<"ppt" | "video">("ppt");
+  const [isBuildingPptx, setIsBuildingPptx] = useState(false);
+  const [buildMessage, setBuildMessage] = useState("");
+
+  const isDeckPPT = module.formattedOutput?.type === "PPT" && !isInteractivePPT;
+  const deckSlides: any[] = isDeckPPT ? module.formattedOutput?.content?.slides || [] : [];
+  const notesCount = deckSlides.filter((s) => (s.speakerNotes || "").trim()).length;
+
+  const safeFileName = () => {
+    const base = (module.title || "presentation").replace(/[^a-zA-Z0-9-_ ]/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "presentation";
+    return `${base}.pptx`;
+  };
+
+  const makePptxBlob = async (): Promise<Blob> => {
+    setBuildMessage("Building the PowerPoint file...");
+    const { data, skippedImages } = await buildPptx(module.formattedOutput?.content, {
+      prepareImage: browserPrepareImage,
+      coverBackground: browserCoverBackground,
+      outputType: "blob",
+      onProgress: (d, t) => setBuildMessage(`Building the PowerPoint file... ${d}/${t}`),
+    });
+    if (skippedImages > 0) toast.warning(`${skippedImages} picture${skippedImages > 1 ? "s" : ""} could not be added to the file.`);
+    return data as Blob;
+  };
+
+  const handleDownloadPptx = async () => {
+    setIsBuildingPptx(true);
+    try {
+      const blob = await makePptxBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = safeFileName();
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) {
+      console.error(e);
+      toast.error("Could not build the PowerPoint file");
+    } finally {
+      setIsBuildingPptx(false);
+      setBuildMessage("");
+    }
+  };
+
+  const handleSubmitPpt = async () => {
+    if (!user) {
+      toast.error("You must be logged in");
+      return;
+    }
+    setIsBuildingPptx(true);
+    try {
+      const blob = await makePptxBlob();
+      setBuildMessage("Uploading the PowerPoint file...");
+      const fileName = safeFileName();
+      const path = `${user.id}/forge-pptx/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.pptx`;
+      const { error: upErr } = await supabase.storage.from("module-files").upload(path, blob, {
+        contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("module-files").getPublicUrl(path);
+
+      setBuildMessage("Saving the module...");
+      const id = await submitToSME({ mode: saveMode, pptxUrl: pub.publicUrl, pptxFileName: fileName });
+
+      if (saveMode === "video" && id) {
+        setBuildMessage("Starting the narration video...");
+        void supabase.functions
+          .invoke("convert-ppt-to-video", { body: { moduleId: id } })
+          .then(({ error }) => { if (error) console.error("convert-ppt-to-video kick-off failed:", error); })
+          .catch((e) => console.error("convert-ppt-to-video kick-off failed:", e));
+        toast.success("Module saved! Generating your narrated video...");
+        navigate(`/library/${id}`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "Could not save the presentation");
+    } finally {
+      setIsBuildingPptx(false);
+      setBuildMessage("");
+    }
+  };
+
   const handleSubmit = useCallback(async () => {
     try {
       await submitToSME();
@@ -248,6 +337,47 @@ export default function Step5FinalSave({ forge }: Step5Props) {
           </div>
         </CardContent>
       </Card>
+
+      {/* How to save a presentation */}
+      {isDeckPPT && hasFormattedOutput && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">How should this presentation be saved?</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setSaveMode("ppt")}
+                className={`text-left rounded-lg border-2 p-4 transition-colors ${saveMode === "ppt" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+              >
+                <div className="flex items-center gap-2 font-medium"><Presentation className="h-4 w-4" /> Keep as PPT</div>
+                <p className="text-xs text-muted-foreground mt-1">Learners click through the slides. A PowerPoint file is saved with the module.</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveMode("video")}
+                className={`text-left rounded-lg border-2 p-4 transition-colors ${saveMode === "video" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+              >
+                <div className="flex items-center gap-2 font-medium"><Video className="h-4 w-4" /> Make narration video</div>
+                <p className="text-xs text-muted-foreground mt-1">Turns the slides into a narrated video, using the speaker notes as the voice-over, the same way Upload Your Own does.</p>
+              </button>
+            </div>
+            {saveMode === "video" && (
+              <div className={`text-xs rounded-md p-3 border ${notesCount === deckSlides.length ? "bg-muted/50" : "bg-amber-500/10 border-amber-500/30 text-amber-700"}`}>
+                {notesCount === deckSlides.length
+                  ? `All ${deckSlides.length} slides have speaker notes. The video takes a few minutes to build after saving, and you can watch its progress on the module page.`
+                  : `${deckSlides.length - notesCount} of ${deckSlides.length} slides have no speaker notes. The narration will be written from the slide text for those slides. Add notes in the Edit step if you want to control the wording.`}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" onClick={handleDownloadPptx} disabled={isBuildingPptx}>
+                <Download className="h-4 w-4 mr-1" /> Download PowerPoint (.pptx)
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Interactive PPT Audio */}
       {isInteractivePPT && hasFormattedOutput && (
@@ -361,12 +491,14 @@ export default function Step5FinalSave({ forge }: Step5Props) {
       {/* Submit */}
       <div className="flex justify-center">
         <Button
-          onClick={handleSubmit}
-          disabled={isSaving || interactivePPT.isGeneratingAudio || !canSave}
+          onClick={isDeckPPT ? handleSubmitPpt : handleSubmit}
+          disabled={isSaving || isBuildingPptx || interactivePPT.isGeneratingAudio || !canSave}
           size="lg"
           className="px-8"
         >
-          {isSaving ? (
+          {isBuildingPptx ? (
+            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{buildMessage || "Working..."}</>
+          ) : isSaving ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>
           ) : interactivePPT.isGeneratingAudio ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Generating Audio...</>

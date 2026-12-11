@@ -103,6 +103,15 @@ export interface FormattedOutput {
   preferences: FormatPreferences;
 }
 
+/** How a finished presentation is saved. */
+export interface SubmitOptions {
+  /** "video": saved like an uploaded PPT so the narration-video pipeline can run on it. */
+  mode?: "ppt" | "video";
+  /** Public URL of the generated .pptx (stored with the module). */
+  pptxUrl?: string;
+  pptxFileName?: string;
+}
+
 export type ForgeStatus = 
   | "draft_input" 
   | "prompt_approved" 
@@ -156,7 +165,7 @@ export interface UseModuleForge {
   updateFormattedContent: (content: any) => void;
   
   // Step 5
-  submitToSME: () => Promise<string | undefined>;
+  submitToSME: (options?: SubmitOptions) => Promise<string | undefined>;
   
   // Loading states
   isGeneratingPrompt: boolean;
@@ -431,7 +440,7 @@ export function useModuleForge(): UseModuleForge {
   }, []);
 
   // Step 5: Submit to SME
-  const submitToSME = useCallback(async () => {
+  const submitToSME = useCallback(async (options?: SubmitOptions) => {
     if (!user) {
       toast.error("You must be logged in to submit a module");
       return;
@@ -482,12 +491,38 @@ export function useModuleForge(): UseModuleForge {
         return Array.isArray(slidesArr) ? slidesArr[0]?.imageUrl || null : null;
       })();
 
+      // Presentations saved as "narration video" look exactly like an uploaded PPT
+      // (module_type "ppt" + slides.fileUrl + speaker notes), so the same
+      // convert-ppt-to-video pipeline and the same narrated viewer are used.
+      let slidesPayload: any = module.formattedOutput?.content || {};
+      if (module.formattedOutput?.type === "PPT" && options?.pptxUrl) {
+        const deckSlides = (module.formattedOutput.content?.slides || []) as any[];
+        if (options.mode === "video") {
+          moduleType = "ppt";
+          const speakerNotes = deckSlides
+            .map((s: any, i: number) => ({ slideNumber: i + 1, text: (s.speakerNotes || "").trim() }))
+            .filter((n: any) => n.text.length > 0);
+          slidesPayload = {
+            type: "ppt",
+            fileUrl: options.pptxUrl,
+            fileName: options.pptxFileName || "presentation.pptx",
+            slideCount: deckSlides.length,
+            hasNarration: speakerNotes.length > 0,
+            speakerNotes,
+            narrationLanguage: "en",
+            deck: module.formattedOutput.content,
+          };
+        } else {
+          slidesPayload = { ...module.formattedOutput.content, pptxUrl: options.pptxUrl };
+        }
+      }
+
       const { data, error } = await supabase.from("modules").insert([{
         user_id: user.id,
         title: module.title,
         description: module.description,
         module_type: moduleType,
-        slides: module.formattedOutput?.content || {},
+        slides: slidesPayload,
         thumbnail_url: firstSlideImage,
         forge_status: "submitted_to_sme",
         forge_inputs: module.forgeInputs as any,
