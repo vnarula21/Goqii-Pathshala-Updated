@@ -17,6 +17,7 @@ import {
   randomId,
   slideHasImage,
   withLegacyFields,
+  THEME_PRESETS,
 } from "@/lib/slideSpec";
 import SlideCanvas, { slideOverflow, useElementWidth } from "./SlideCanvas";
 import EditableImage from "../EditableImage";
@@ -40,7 +41,7 @@ export default function SlideEditor({ content, onContentChange, logoUrl }: Slide
   const slide = slides[idx];
 
   const commit = (next: DeckSlide[]) => {
-    onContentChange({ ...content, ...(effectiveLogo ? { logoUrl: effectiveLogo } : {}), slides: withLegacyFields(next, effectiveLogo) });
+    onContentChange({ ...content, ...(effectiveLogo ? { logoUrl: effectiveLogo } : {}), slides: withLegacyFields(next, effectiveLogo, content?.theme) });
   };
 
   const updateSlide = (updates: Partial<DeckSlide>) => {
@@ -99,6 +100,26 @@ export default function SlideEditor({ content, onContentChange, logoUrl }: Slide
           onChange={(e) => onContentChange({ ...content, title: e.target.value })}
           placeholder="Untitled presentation"
         />
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Label className="shrink-0 text-xs text-muted-foreground">Colour theme</Label>
+        {THEME_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            title={p.label}
+            onClick={() =>
+              onContentChange({
+                ...content,
+                theme: p.theme,
+                slides: withLegacyFields(slides, effectiveLogo, p.theme),
+              })
+            }
+            className={`h-6 w-6 rounded-full border-2 ${content?.theme?.accent === p.theme.accent ? "border-foreground" : "border-transparent"}`}
+            style={{ background: p.theme.accent }}
+          />
+        ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[190px_1fr] gap-4">

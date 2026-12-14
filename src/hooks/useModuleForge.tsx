@@ -25,6 +25,10 @@ export interface ForgeInputs {
   narrationVoice?: string;
   /** Optional organisation logo (public URL) placed on generated modules. */
   logoUrl?: string;
+  /** Brand colours for the generated module (picked in Step 1, or chosen automatically). */
+  brandTheme?: { accent: string; accentDark: string; accentSoft: string };
+  brandChoice?: string;
+  brandCustom?: string;
 }
 
 export interface QuizQuestion {

@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCourseProgressSummary } from "@/hooks/useCourseProgressSummary";
 import { exportToCsv } from "@/lib/exportCsv";
 import { Search, Download } from "lucide-react";
+import ManageRefresherDialog from "@/components/ManageRefresherDialog";
 
 export function CourseProgressSummaryTable() {
   const { summaries, isLoading } = useCourseProgressSummary();
@@ -90,6 +91,7 @@ export function CourseProgressSummaryTable() {
                 <TableHead>Assigned</TableHead>
                 <TableHead>Completion</TableHead>
                 <TableHead>Avg Score</TableHead>
+                <TableHead className="text-right">Refresher</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -113,6 +115,9 @@ export function CourseProgressSummaryTable() {
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <ManageRefresherDialog courseId={s.courseId} courseTitle={s.courseTitle} />
                     </TableCell>
                   </TableRow>
                 );

@@ -57,6 +57,54 @@ export const THEME = {
   bodyFont: "Calibri, 'Segoe UI', Arial, sans-serif",
 } as const;
 
+export interface DeckTheme {
+  accent: string;
+  accentDark: string;
+  accentSoft: string;
+}
+
+const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.padEnd(6, "0");
+  return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
+}
+function rgbToHex(r: number, g: number, b: number) {
+  return `#${[r, g, b].map((v) => clamp(v).toString(16).padStart(2, "0")).join("")}`;
+}
+const mix = (hex: string, target: [number, number, number], amt: number) => {
+  const [r, g, b] = hexToRgb(hex);
+  return rgbToHex(r + (target[0] - r) * amt, g + (target[1] - g) * amt, b + (target[2] - b) * amt);
+};
+
+/** A full colour set from one brand colour: dark shade for the cover, soft tint for subtitles. */
+export function deriveTheme(accent: string): DeckTheme {
+  const safe = /^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(accent) ? (accent.startsWith("#") ? accent : `#${accent}`) : "#1d4ed8";
+  return { accent: safe, accentDark: mix(safe, [0, 0, 0], 0.62), accentSoft: mix(safe, [255, 255, 255], 0.82) };
+}
+
+export const THEME_PRESETS: { id: string; label: string; theme: DeckTheme }[] = [
+  { id: "ocean", label: "Ocean blue", theme: deriveTheme("#1d4ed8") },
+  { id: "emerald", label: "Emerald", theme: deriveTheme("#047857") },
+  { id: "violet", label: "Violet", theme: deriveTheme("#6d28d9") },
+  { id: "crimson", label: "Crimson", theme: deriveTheme("#be123c") },
+  { id: "sunset", label: "Sunset orange", theme: deriveTheme("#c2410c") },
+  { id: "teal", label: "Teal", theme: deriveTheme("#0f766e") },
+  { id: "slate", label: "Slate", theme: deriveTheme("#334155") },
+];
+
+/** "Auto": a pleasant preset picked from the topic, so the same topic always gets the same look. */
+export function autoTheme(seed: string): DeckTheme {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return THEME_PRESETS[h % THEME_PRESETS.length].theme;
+}
+
+export function resolveTheme(t?: Partial<DeckTheme> | null): DeckTheme {
+  if (t?.accent) return deriveTheme(t.accent);
+  return THEME_PRESETS[0].theme;
+}
+
 export interface Box {
   x: number;
   y: number;
@@ -260,11 +308,12 @@ export function normalizeSlides(rawSlides: any[] | undefined): DeckSlide[] {
  * Keeps `bulletPoints` populated for every layout so older viewers that only
  * know "title + bulletPoints + image" still show the slide's text.
  */
-export function withLegacyFields(slides: DeckSlide[], logoUrl?: string): DeckSlide[] {
+export function withLegacyFields(slides: DeckSlide[], logoUrl?: string, theme?: DeckTheme): DeckSlide[] {
   return slides.map((s, i) => {
     // v2 marks slides made with the fixed slide design, so viewers draw them with it.
     const out: DeckSlide = { ...s, slideNumber: i + 1, v2: true };
     if (logoUrl) out.logoUrl = logoUrl;
+    if (theme) out.theme = theme;
     if (s.layout !== "bullets-with-image" && s.layout !== "bullets-full") {
       out.bulletPoints = slideItems(s);
     }

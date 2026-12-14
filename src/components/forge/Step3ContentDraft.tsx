@@ -10,7 +10,7 @@ import ArticlePreview from "./ArticlePreview";
 import DocumentPreview from "./DocumentPreview";
 import VideoPreview from "./VideoPreview";
 import SlideGridPreview from "./slides/SlideGridPreview";
-import { normalizeSlides, withLegacyFields, slideHasImage } from "@/lib/slideSpec";
+import { normalizeSlides, withLegacyFields, slideHasImage, autoTheme, type DeckTheme } from "@/lib/slideSpec";
 import { imagePromptFor, useSlideImages } from "@/hooks/useSlideImages";
 
 interface Step3Props {
@@ -18,7 +18,7 @@ interface Step3Props {
 }
 
 /** Cleans up the generator's slides: one image slot per slide, an image description for each, logo attached. */
-function prepareDeck(output: FormattedOutput, logoUrl?: string, wantImages = true): FormattedOutput {
+function prepareDeck(output: FormattedOutput, logoUrl?: string, wantImages = true, theme?: DeckTheme): FormattedOutput {
   const slides = normalizeSlides(output.content?.slides).map((s) => {
     // Every slide gets exactly one picture, so the text-only layout becomes bullets + image.
     let slide = s.layout === "bullets-full" && wantImages ? { ...s, layout: "bullets-with-image" as const, hideImage: false } : s;
@@ -28,7 +28,7 @@ function prepareDeck(output: FormattedOutput, logoUrl?: string, wantImages = tru
   });
   return {
     ...output,
-    content: { ...output.content, slides: withLegacyFields(slides, logoUrl), ...(logoUrl ? { logoUrl } : {}) },
+    content: { ...output.content, slides: withLegacyFields(slides, logoUrl, theme), ...(logoUrl ? { logoUrl } : {}), ...(theme ? { theme } : {}) },
   };
 }
 
@@ -59,7 +59,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
       const latest = outputRef.current;
       if (!latest) return;
       const updated = normalizeSlides(latest.content?.slides).map((s) => (s.id === slideId ? { ...s, imageUrl: url } : s));
-      setOutput({ ...latest, content: { ...latest.content, slides: withLegacyFields(updated, latest.content?.logoUrl) } });
+      setOutput({ ...latest, content: { ...latest.content, slides: withLegacyFields(updated, latest.content?.logoUrl, latest.content?.theme) } });
     });
     if (failed > 0) {
       toast.warning(`${failed} image${failed > 1 ? "s" : ""} could not be created. You can retry them, or generate them one by one in the next step.`);
@@ -93,7 +93,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
         forge.module.approvedPrompt || undefined,
       );
       if (cancelledRef.current) return;
-      if (selectedFormat === "PPT") finalOutput = prepareDeck(finalOutput, inputs.logoUrl, wantImages);
+      if (selectedFormat === "PPT") finalOutput = prepareDeck(finalOutput, inputs.logoUrl, wantImages, inputs.brandTheme || autoTheme(inputs.topic || ""));
 
       setOutput(finalOutput);
       setIsGenerating(false);

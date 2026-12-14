@@ -17,6 +17,8 @@ import {
   fitText,
   getBoxes,
   normalizeSlides,
+  resolveTheme,
+  DeckTheme,
 } from "./slideSpec";
 
 const PX = 1 / 96; // px -> inches
@@ -27,7 +29,7 @@ export interface BuildPptxOptions {
   /** Returns a "image/jpeg;base64,..." string cropped to the box aspect, or null if it can't be loaded. */
   prepareImage: (url: string, box: Box) => Promise<string | null>;
   /** Returns a full-slide gradient image for the title slide, or null for a flat colour. */
-  coverBackground?: () => Promise<string | null>;
+  coverBackground?: (theme: DeckTheme) => Promise<string | null>;
   outputType?: "blob" | "nodebuffer";
   onProgress?: (done: number, total: number) => void;
 }
@@ -49,13 +51,14 @@ export async function buildPptx(content: any, options: BuildPptxOptions): Promis
   pptx.title = content?.title || "Presentation";
 
   const slides: DeckSlide[] = normalizeSlides(content?.slides);
+  const theme = resolveTheme(content?.theme || slides[0]?.theme);
   const logoUrl: string | undefined = content?.logoUrl;
   const hasLogo = !!logoUrl;
   let skipped = 0;
 
   let coverBg: string | null = null;
   if (slides.some((s) => s.layout === "title-only") && options.coverBackground) {
-    coverBg = await options.coverBackground();
+    coverBg = await options.coverBackground(theme);
   }
 
   let logoCache: { data: string | null; box: Box } | null = null;
@@ -68,10 +71,10 @@ export async function buildPptx(content: any, options: BuildPptxOptions): Promis
 
     if (isCover) {
       if (coverBg) slide.background = { data: coverBg };
-      else slide.background = { color: hex(THEME.accentDark) };
+      else slide.background = { color: hex(theme.accentDark) };
     } else {
       slide.background = { color: hex(THEME.background) };
-      slide.addShape("rect" as any, { x: 0, y: 0, w: inch(CANVAS.w), h: inch(10), fill: { color: hex(THEME.accent) }, line: { color: hex(THEME.accent), width: 0 } });
+      slide.addShape("rect" as any, { x: 0, y: 0, w: inch(CANVAS.w), h: inch(10), fill: { color: hex(theme.accent) }, line: { color: hex(theme.accent), width: 0 } });
     }
 
     // Logo
@@ -109,7 +112,7 @@ export async function buildPptx(content: any, options: BuildPptxOptions): Promis
         ...boxIn(b.subtitle),
         fontFace: "Calibri",
         fontSize: Math.round(f.fontPx * PT * 10) / 10,
-        color: hex("#dbeafe"),
+        color: hex(theme.accentSoft),
         valign: "top",
         margin: 0,
         fit: "none",
@@ -228,14 +231,14 @@ export async function browserPrepareImage(url: string, box: Box & { contain?: bo
   return canvas.toDataURL("image/jpeg", 0.88).replace(/^data:/, "");
 }
 
-export async function browserCoverBackground(): Promise<string | null> {
+export async function browserCoverBackground(theme: DeckTheme): Promise<string | null> {
   const canvas = document.createElement("canvas");
   canvas.width = 1280;
   canvas.height = 720;
   const ctx = canvas.getContext("2d")!;
   const g = ctx.createLinearGradient(0, 0, 1280, 720);
-  g.addColorStop(0, THEME.accentDark);
-  g.addColorStop(1, THEME.accent);
+  g.addColorStop(0, theme.accentDark);
+  g.addColorStop(1, theme.accent);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 1280, 720);
   return canvas.toDataURL("image/jpeg", 0.9).replace(/^data:/, "");

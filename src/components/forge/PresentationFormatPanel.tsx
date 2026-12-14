@@ -107,6 +107,7 @@ export default function PresentationFormatPanel({ module, isOwner }: Props) {
       const updatedSlides = withLegacyFields(
         original.map((s, i) => ({ ...s, speakerNotes: notes[i] || "" })),
         deck.logoUrl,
+        deck.theme,
       );
       const content = { ...deck, slides: updatedSlides };
 

@@ -13,6 +13,7 @@ import { UseModuleForge, ForgeInputs, FormatType } from "@/hooks/useModuleForge"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { THEME_PRESETS, autoTheme, deriveTheme } from "@/lib/slideSpec";
 
 interface Step1Props {
   forge: UseModuleForge;
@@ -22,12 +23,16 @@ const formatOptions = [
   { type: "PPT" as FormatType, icon: Presentation, label: "Presentation", color: "bg-blue-500" },
   { type: "Article" as FormatType, icon: FileText, label: "Article", color: "bg-green-500" },
   { type: "Document" as FormatType, icon: BookOpen, label: "Document", color: "bg-yellow-500" },
-  { type: "Video" as FormatType, icon: Video, label: "Video Script", color: "bg-red-500" },
+  // Video script format is on hold for now (kept in code, hidden from the picker).
 ];
 
 export default function Step1ModuleInputs({ forge }: Step1Props) {
   const existingInputs = forge.module.forgeInputs;
   const { user } = useAuth();
+
+  // Brand colour: "auto" (picked from the topic), a preset id, or "custom"
+  const [brandChoice, setBrandChoice] = useState<string>(existingInputs?.brandChoice || "auto");
+  const [brandCustom, setBrandCustom] = useState<string>(existingInputs?.brandCustom || "#1d4ed8");
 
   // Optional company logo (placed on generated slides / article / document headers)
   const [addLogo, setAddLogo] = useState(!!existingInputs?.logoUrl);
@@ -165,6 +170,12 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
         rubricRequired,
       } : undefined,
       logoUrl: addLogo && logoUrl ? logoUrl : undefined,
+      brandChoice,
+      brandCustom: brandChoice === "custom" ? brandCustom : undefined,
+      brandTheme:
+        brandChoice === "custom"
+          ? deriveTheme(brandCustom)
+          : THEME_PRESETS.find((p) => p.id === brandChoice)?.theme || autoTheme(topic),
     };
 
     setIsGenerating(true);
@@ -345,6 +356,47 @@ export default function Step1ModuleInputs({ forge }: Step1Props) {
           </Select>
         </div>
       </div>
+
+      {/* Brand colour */}
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div>
+            <Label className="font-medium">Colour theme</Label>
+            <p className="text-xs text-muted-foreground">Used for slide accents. "Auto" picks a good-looking colour for your topic.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBrandChoice("auto")}
+              className={`px-3 py-1.5 rounded-full border text-sm ${brandChoice === "auto" ? "border-primary bg-primary/10 font-medium" : "hover:bg-muted"}`}
+            >
+              Auto
+            </button>
+            {THEME_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                title={p.label}
+                onClick={() => setBrandChoice(p.id)}
+                className={`h-8 w-8 rounded-full border-2 ${brandChoice === p.id ? "border-foreground ring-2 ring-offset-2 ring-primary/40" : "border-transparent"}`}
+                style={{ background: p.theme.accent }}
+              />
+            ))}
+            <label
+              title="Custom colour"
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-sm cursor-pointer ${brandChoice === "custom" ? "border-primary bg-primary/10" : "hover:bg-muted"}`}
+            >
+              <input
+                type="color"
+                value={brandCustom}
+                onChange={(e) => { setBrandCustom(e.target.value); setBrandChoice("custom"); }}
+                className="h-6 w-6 p-0 border-0 bg-transparent cursor-pointer"
+              />
+              Custom
+            </label>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Company logo (optional) */}
       <Card>

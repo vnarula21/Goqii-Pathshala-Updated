@@ -11,6 +11,7 @@ import {
   fitText,
   getBoxes,
   LIST_INDENT,
+  resolveTheme,
 } from "@/lib/slideSpec";
 
 /** Width of an element, kept up to date with ResizeObserver. */
@@ -120,9 +121,10 @@ interface CanvasListProps {
   color: string;
   numbered?: boolean;
   placeholder?: string;
+  accent: string;
 }
 
-function CanvasList({ items, onChange, box, fontPx, color, numbered, placeholder }: CanvasListProps) {
+function CanvasList({ items, onChange, box, fontPx, color, numbered, placeholder, accent }: CanvasListProps) {
   const [editing, setEditing] = useState(false);
   const joined = items.join("\n");
   const [local, setLocal] = useState(joined);
@@ -170,12 +172,12 @@ function CanvasList({ items, onChange, box, fontPx, color, numbered, placeholder
         <div key={i} style={{ display: "flex", gap: 12, marginBottom: fontPx * 0.55 }}>
           {numbered ? (
             <span
-              style={{ flex: `0 0 ${fontPx * 1.15}px`, height: fontPx * 1.15, borderRadius: "50%", background: THEME.accent, color: "#fff", fontSize: fontPx * 0.65, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", marginTop: fontPx * 0.08 }}
+              style={{ flex: `0 0 ${fontPx * 1.15}px`, height: fontPx * 1.15, borderRadius: "50%", background: accent, color: "#fff", fontSize: fontPx * 0.65, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", marginTop: fontPx * 0.08 }}
             >
               {i + 1}
             </span>
           ) : (
-            <span style={{ flex: `0 0 ${fontPx * 0.4}px`, height: fontPx * 0.4, borderRadius: "50%", background: THEME.accent, marginTop: fontPx * 0.5, marginLeft: 4, marginRight: LIST_INDENT - fontPx * 0.4 - 16 }} />
+            <span style={{ flex: `0 0 ${fontPx * 0.4}px`, height: fontPx * 0.4, borderRadius: "50%", background: accent, marginTop: fontPx * 0.5, marginLeft: 4, marginRight: LIST_INDENT - fontPx * 0.4 - 16 }} />
           )}
           <span style={{ flex: 1, wordBreak: "break-word" }}>{it}</span>
         </div>
@@ -240,6 +242,7 @@ export default function SlideCanvas({ slide, logoUrl, width, onChange, onImageCl
   const hasLogo = !!logoUrl;
   const b = getBoxes(slide, hasLogo);
   const isCover = b.coverStyle;
+  const theme = resolveTheme(slide.theme);
 
   const titleFit = fitText(
     slide.title || "",
@@ -272,11 +275,11 @@ export default function SlideCanvas({ slide, logoUrl, width, onChange, onImageCl
           position: "absolute",
           top: 0,
           left: 0,
-          background: isCover ? `linear-gradient(135deg, ${THEME.accentDark}, ${THEME.accent})` : THEME.background,
+          background: isCover ? `linear-gradient(135deg, ${theme.accentDark}, ${theme.accent})` : THEME.background,
           visibility: scale ? "visible" : "hidden",
         }}
       >
-        {!isCover && <div style={{ position: "absolute", left: 0, top: 0, width: CANVAS.w, height: 10, background: THEME.accent }} />}
+        {!isCover && <div style={{ position: "absolute", left: 0, top: 0, width: CANVAS.w, height: 10, background: theme.accent }} />}
 
         {logoUrl && (
           <div style={{ ...boxStyle(b.logo), display: "flex", alignItems: "center", justifyContent: isCover ? "flex-start" : "flex-end", background: isCover ? "rgba(255,255,255,0.95)" : undefined, borderRadius: isCover ? 10 : 0, padding: isCover ? 8 : 0 }}>
@@ -301,7 +304,7 @@ export default function SlideCanvas({ slide, logoUrl, width, onChange, onImageCl
             onChange={edit ? (v) => set({ subtitle: v }) : undefined}
             box={b.subtitle}
             fontPx={subtitleFit?.fontPx ?? BODY_FONT.subtitle}
-            color="#dbeafe"
+            color={theme.accentSoft}
             placeholder="Subtitle"
           />
         )}
@@ -314,13 +317,14 @@ export default function SlideCanvas({ slide, logoUrl, width, onChange, onImageCl
             fontPx={bodyFit.fontPx}
             color={THEME.text}
             numbered={slide.layout === "summary"}
+            accent={theme.accent}
           />
         )}
 
         {b.left && b.right && (
           <>
-            <CanvasList items={slide.leftColumn || []} onChange={edit ? (v) => set({ leftColumn: v }) : undefined} box={b.left} fontPx={colFont} color={THEME.text} placeholder="Left column" />
-            <CanvasList items={slide.rightColumn || []} onChange={edit ? (v) => set({ rightColumn: v }) : undefined} box={b.right} fontPx={colFont} color={THEME.text} placeholder="Right column" />
+            <CanvasList items={slide.leftColumn || []} onChange={edit ? (v) => set({ leftColumn: v }) : undefined} box={b.left} fontPx={colFont} color={THEME.text} placeholder="Left column" accent={theme.accent} />
+            <CanvasList items={slide.rightColumn || []} onChange={edit ? (v) => set({ rightColumn: v }) : undefined} box={b.right} fontPx={colFont} color={THEME.text} placeholder="Right column" accent={theme.accent} />
           </>
         )}
 
