@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -18,10 +20,18 @@ const STEPS = [
   { number: 5, title: "Save & Submit" },
 ];
 
-export default function ModuleForgeWizard() {
+export default function ModuleForgeWizard({ preloadModuleId }: { preloadModuleId?: string }) {
   const navigate = useNavigate();
   const forge = useModuleForge();
   const { currentStep, setCurrentStep, module } = forge;
+  const { loadFromModule } = forge;
+
+  useEffect(() => {
+    if (!preloadModuleId) return;
+    supabase.from("modules").select("*").eq("id", preloadModuleId).single().then(({ data }) => {
+      if (data) loadFromModule(data);
+    });
+  }, [preloadModuleId, loadFromModule]);
 
   const progressPercent = ((currentStep - 1) / (STEPS.length - 1)) * 100;
 

@@ -180,6 +180,8 @@ export interface UseModuleForge {
   isSaving: boolean;
   
   resetForge: () => void;
+  /** Re-open an existing Create-with-AI module in the editor (used when replacing a module with a new version). */
+  loadFromModule: (row: any) => void;
 }
 
 const initialModule: ForgeModule = {
@@ -544,6 +546,9 @@ export function useModuleForge(): UseModuleForge {
         approval_status: "pending_review",
         submitted_for_review_at: new Date().toISOString(),
         submitted_by: user.id,
+        ...(new URLSearchParams(window.location.search).get("replaces")
+          ? { replaces_module_id: new URLSearchParams(window.location.search).get("replaces") }
+          : {}),
       }]).select().single();
 
       if (error) throw error;
@@ -623,6 +628,21 @@ export function useModuleForge(): UseModuleForge {
     }
   }, [user, module]);
 
+  const loadFromModule = useCallback((row: any) => {
+    setModule({
+      forgeStatus: "draft_input",
+      forgeInputs: row.forge_inputs || null,
+      approvedPrompt: row.approved_prompt || null,
+      rawContent: row.raw_content || null,
+      formattedOutput: row.formatted_output || null,
+      quizData: row.quiz_data || null,
+      assignmentData: row.assignment_data || null,
+      title: row.title || "",
+      description: row.description || "",
+    } as any);
+    setCurrentStep(row.formatted_output ? 4 : 1);
+  }, []);
+
   const resetForge = useCallback(() => {
     setModule(initialModule);
     setCurrentStep(1);
@@ -653,5 +673,6 @@ export function useModuleForge(): UseModuleForge {
     isGeneratingAssignments,
     isSaving,
     resetForge,
+    loadFromModule,
   };
 }

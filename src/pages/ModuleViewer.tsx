@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import ModuleRouter from "@/components/ModuleRouter";
 import PresentationFormatPanel from "@/components/forge/PresentationFormatPanel";
+import ModuleVersionPanel from "@/components/ModuleVersionPanel";
+import ModuleUpdatedGate from "@/components/ModuleUpdatedGate";
 import VideoGenerationProgress from "@/components/VideoGenerationProgress";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -380,14 +382,17 @@ export default function ModuleViewer() {
 
           {/* Module content (uploaded PPTX renders as a narrated slideshow,
               which handles its own build trigger + progress + playback) */}
+          <ModuleVersionPanel module={module} isOwner={isOwner} />
           <PresentationFormatPanel module={module} isOwner={isOwner} />
 
-          <ModuleRouter
-            module={moduleData}
-            moduleType={moduleType}
-            savedModuleId={module.id}
-            existingData={existingData}
-          />
+          <ModuleUpdatedGate moduleId={module.id} title={module.title}>
+            <ModuleRouter
+              module={moduleData}
+              moduleType={moduleType}
+              savedModuleId={module.id}
+              existingData={existingData}
+            />
+          </ModuleUpdatedGate>
         </div>
       </div>
     </AppSidebar>

@@ -50,10 +50,11 @@ export function useSaveModule() {
         
         if (error) throw error;
       } else {
-        // Insert new module
+        // Insert new module (carries the id of the module it replaces, if any)
+        const replaces = new URLSearchParams(window.location.search).get("replaces");
         const { data: newModule, error } = await supabase
           .from("modules")
-          .insert(moduleData)
+          .insert(replaces ? { ...moduleData, replaces_module_id: replaces } : moduleData)
           .select()
           .single();
         

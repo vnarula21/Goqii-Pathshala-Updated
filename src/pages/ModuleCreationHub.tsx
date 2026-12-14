@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { RefreshCw } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,20 @@ type CreationMode = "select" | "ai" | "upload";
 export default function ModuleCreationHub() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<CreationMode>("select");
+  const [params] = useSearchParams();
+  const replacesId = params.get("replaces");
+  const [replacing, setReplacing] = useState<{ title: string; isForge: boolean } | null>(null);
+
+  // Replacing an existing module: jump straight to the right flow for that module.
+  useEffect(() => {
+    if (!replacesId) return;
+    supabase.from("modules").select("title, forge_status, formatted_output").eq("id", replacesId).single().then(({ data }) => {
+      if (!data) return;
+      const isForge = !!(data.forge_status && data.formatted_output);
+      setReplacing({ title: data.title, isForge });
+      setMode(isForge ? "ai" : "upload");
+    });
+  }, [replacesId]);
 
   const handleBack = () => {
     if (mode === "select") {
@@ -84,7 +100,19 @@ export default function ModuleCreationHub() {
             </>
           )}
 
-          {mode === "ai" && <ModuleForgeWizard />}
+          {replacing && (
+            <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              <RefreshCw className="h-4 w-4 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium">You are creating a new version of "{replacing.title}"</p>
+                <p>
+                  {replacing.isForge ? "Your existing content is loaded so you can edit it. " : "Upload the new file below. "}
+                  Learners keep seeing the current version until an SME expert approves this one. After approval it replaces the old version everywhere; learners who completed it keep their completion, and anyone who was part-way is asked to restart.
+                </p>
+              </div>
+            </div>
+          )}
+          {mode === "ai" && <ModuleForgeWizard preloadModuleId={replacing?.isForge ? replacesId || undefined : undefined} />}
           {mode === "upload" && <ModuleUploader />}
         </main>
       </div>
