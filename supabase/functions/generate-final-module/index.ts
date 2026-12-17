@@ -96,7 +96,7 @@ function getArticleTool() {
                 heading: { type: "string", description: "Section heading" },
                 subheading: { type: "string", description: "Optional subheading" },
                 content: { type: "string", description: "Full section content — factual text only, no image tags or prompts" },
-                imageSuggestion: { type: "string", description: "AI image generation prompt for this section. Describe subject, style, mood. NO text in image. Empty string if section doesn't need an image." },
+                imageSuggestion: { type: "string", description: "AI image generation prompt for this section: one clear illustration of the section's main idea. Describe subject, style, mood. NO text in image." },
               },
               required: ["heading", "content"],
             },
@@ -118,7 +118,7 @@ function getDocumentTool(prefs: FormatPreferences) {
       description: "Key terms and definitions for this section" 
     },
     content: { type: "string", description: "Detailed section content — factual text only, no image tags or prompts" },
-    imageSuggestion: { type: "string", description: "AI image generation prompt for this section. Describe subject, style, mood. NO text in image. Empty string if section doesn't need an image." },
+    imageSuggestion: { type: "string", description: "AI image generation prompt for this section: one clear illustration of the section's main idea. Describe subject, style, mood. NO text in image." },
   };
 
   if (prefs.includeSummaryBoxes !== false) {
@@ -280,7 +280,7 @@ ${prefs.includeSpeakerNotes ? "- Include detailed speaker notes for each slide" 
 - Each section content should be 150-300 words minimum
 - Write engaging, flowing prose — not bullet points
 - Do NOT include any image tags, prompts, or metadata in the content text
-- Provide heroImageSuggestion (top-level) and imageSuggestion per section: detailed AI image prompts (subject, style, colors, mood). Do NOT generate images yourself.`;
+${prefs.includeImages !== false ? "- Provide heroImageSuggestion (top-level) and exactly one imageSuggestion for EVERY section: detailed AI image prompts (subject, style, mood), no text inside the images. Do NOT generate images yourself." : "- Leave heroImageSuggestion and every imageSuggestion empty (no images wanted)."}`;
     } else if (targetFormat === "Document") {
       tool = getDocumentTool(prefs);
       formatInstructions = `Create a comprehensive learning document.
@@ -290,7 +290,7 @@ ${prefs.includeSpeakerNotes ? "- Include detailed speaker notes for each slide" 
 - Write thorough explanations with examples
 ${prefs.includeSummaryBoxes !== false ? "- Each section MUST have a recapBox with the key takeaway" : ""}
 - Do NOT include any image tags, prompts, or metadata in the content text
-- Provide imageSuggestion per section: detailed AI image prompt (subject, style, colors, mood). Do NOT generate images yourself.`;
+${prefs.includeImages !== false ? "- Provide exactly one imageSuggestion for EVERY section: a detailed AI image prompt (subject, style, mood), no text inside the images. Do NOT generate images yourself." : "- Leave every imageSuggestion empty (no images wanted)."}`;
     } else if (targetFormat === "Video") {
       tool = getVideoTool();
       const durationSecs = prefs.durationSeconds || (prefs.durationMinutes ? prefs.durationMinutes * 60 : 60);

@@ -494,7 +494,9 @@ export function useModuleForge(): UseModuleForge {
       const firstSlideImage = (() => {
         const content = module.formattedOutput?.content as any;
         const slidesArr = Array.isArray(content) ? content : content?.slides;
-        return Array.isArray(slidesArr) ? slidesArr[0]?.imageUrl || null : null;
+        if (Array.isArray(slidesArr)) return slidesArr[0]?.imageUrl || null;
+        // Article / Document: the hero picture, else the first section picture
+        return content?.heroImageUrl || content?.sections?.find((x: any) => x?.imageUrl)?.imageUrl || null;
       })();
 
       // Presentations saved as "narration video" look exactly like an uploaded PPT

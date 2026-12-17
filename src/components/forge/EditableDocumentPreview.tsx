@@ -2,7 +2,9 @@ import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BookOpen, CheckCircle, Plus, Trash2 } from "lucide-react";
+import { CheckCircle, Plus, Trash2 } from "lucide-react";
+import { BrandHeader, ThemeSwatches } from "./BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 import EditableText, { TextStyle } from "./EditableText";
 import EditableImage from "./EditableImage";
 import FormatToolbar from "./FormatToolbar";
@@ -101,8 +103,9 @@ export default function EditableDocumentPreview({ content, onContentChange }: Ed
     <ScrollArea className="h-[500px] pr-4">
       <div className="space-y-6">
         {/* Document Title */}
+        <ThemeSwatches theme={content.theme} onChange={(theme) => onContentChange({ ...content, theme })} />
+        <BrandHeader title={content.title || "Untitled Document"} kind="Document" logoUrl={content.logoUrl} theme={content.theme} />
         <div className="flex items-center gap-3 border-b pb-4">
-          <BookOpen className="h-6 w-6 text-primary" />
           <EditableText
             value={content.title || "Untitled Document"}
             onChange={(title) => onContentChange({ ...content, title })}
@@ -125,9 +128,10 @@ export default function EditableDocumentPreview({ content, onContentChange }: Ed
         {sections.map((section: DocumentSection, idx: number) => (
           <Card
             key={idx}
-            className={`border-l-4 border-l-primary transition-all cursor-pointer ${
+            className={`border-l-4 transition-all cursor-pointer ${
               selectedSection === idx ? "ring-2 ring-primary" : ""
             }`}
+            style={{ borderLeftColor: resolveTheme(content.theme).accent }}
             onClick={() => setSelectedSection(idx)}
           >
             <CardHeader className="pb-2">

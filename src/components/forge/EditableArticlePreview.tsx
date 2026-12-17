@@ -5,6 +5,8 @@ import { Plus, Trash2 } from "lucide-react";
 import EditableText, { TextStyle } from "./EditableText";
 import EditableImage from "./EditableImage";
 import FormatToolbar from "./FormatToolbar";
+import { BrandHeader, ThemeSwatches } from "./BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 
 interface ArticleSection {
   heading?: string;
@@ -79,6 +81,10 @@ export default function EditableArticlePreview({ content, onContentChange }: Edi
   return (
     <ScrollArea className="h-[500px] pr-4">
       <article className="prose prose-sm dark:prose-invert max-w-none space-y-6">
+        <div className="not-prose space-y-3">
+          <ThemeSwatches theme={content.theme} onChange={(theme) => onContentChange({ ...content, theme })} />
+          <BrandHeader title={content.title || "Untitled Article"} kind="Article" logoUrl={content.logoUrl} theme={content.theme} />
+        </div>
         {/* Title */}
         <EditableText
           value={content.title || "Untitled Article"}
@@ -106,7 +112,7 @@ export default function EditableArticlePreview({ content, onContentChange }: Edi
         )}
 
         {/* Introduction */}
-        <div className="bg-muted/50 p-4 rounded-lg border-l-4 border-primary not-prose">
+        <div className="bg-muted/50 p-4 rounded-lg border-l-4 not-prose" style={{ borderColor: resolveTheme(content.theme).accent }}>
           <p className="text-xs font-medium text-muted-foreground mb-2">Introduction</p>
           <EditableText
             value={content.introduction || ""}

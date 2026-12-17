@@ -127,7 +127,7 @@ function detectModuleContentType(module: any, moduleType?: string) {
   }
   
   // AI-generated article (has sections + heroImageUrl)
-  if (slides?.sections && slides?.heroImageUrl !== undefined) {
+  if (slides?.sections && (slides?.heroImageUrl !== undefined || slides?.heroImageSuggestion !== undefined || slides?.introduction !== undefined)) {
     return {
       renderMode: "ai_article" as const,
       content: slides,

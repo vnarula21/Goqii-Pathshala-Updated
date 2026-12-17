@@ -98,5 +98,53 @@ export function useSlideImages() {
     [],
   );
 
-  return { generateMissing, cancel, isRunning, progress, lastError };
+  /** Same as generateMissing, for any list of {key, prompt, context} (used by Article and Document). */
+  const generateForSlots = useCallback(
+    async (
+      slots: { key: string; prompt: string; context?: string }[],
+      onImage: (key: string, url: string) => void,
+      concurrency = 3,
+    ): Promise<{ failed: number }> => {
+      cancelRef.current = false;
+      setLastError(null);
+      setProgress({ total: slots.length, done: 0, failed: 0 });
+      if (slots.length === 0) return { failed: 0 };
+      setIsRunning(true);
+      let next = 0;
+      let done = 0;
+      let failed = 0;
+      const worker = async () => {
+        while (!cancelRef.current) {
+          const i = next++;
+          if (i >= slots.length) return;
+          const slot = slots[i];
+          let url: string | null = null;
+          for (let attempt = 0; attempt < 2 && !url && !cancelRef.current; attempt++) {
+            try {
+              url = await generateSlideImage(slot.prompt, slot.context);
+            } catch (e) {
+              setLastError(e instanceof Error ? e.message : String(e));
+              if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+            }
+          }
+          if (url) {
+            onImage(slot.key, url);
+            done++;
+          } else {
+            failed++;
+          }
+          setProgress({ total: slots.length, done, failed });
+        }
+      };
+      try {
+        await Promise.all(Array.from({ length: Math.min(concurrency, slots.length) }, worker));
+      } finally {
+        setIsRunning(false);
+      }
+      return { failed };
+    },
+    [],
+  );
+
+  return { generateMissing, generateForSlots, cancel, isRunning, progress, lastError };
 }

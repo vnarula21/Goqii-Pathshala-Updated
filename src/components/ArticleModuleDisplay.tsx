@@ -6,9 +6,13 @@ import { Clock, BookOpen, ChevronDown, ChevronUp } from "lucide-react";
 import { ModuleTimer, useModuleTimeTracking } from "./gamification/ModuleTimer";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import FullscreenButton from "@/components/FullscreenButton";
+import { BrandHeader } from "@/components/forge/BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 
 interface ArticleSection {
-  title: string;
+  title?: string;
+  heading?: string;
+  subheading?: string;
   content: string;
   imageUrl?: string;
   imageSuggestion?: string;
@@ -25,6 +29,10 @@ interface ArticleModuleDisplayProps {
     heroImageUrl?: string;
     heroImageSuggestion?: string;
     sections?: ArticleSection[];
+    introduction?: string;
+    conclusion?: string;
+    logoUrl?: string;
+    theme?: any;
     summary?: string;
     readingTimeMinutes?: number;
   };
@@ -46,6 +54,7 @@ export default function ArticleModuleDisplay({
   const { isFullscreen, toggleFullscreen } = useFullscreen(containerRef as React.RefObject<HTMLElement>);
 
   const sections = module.sections || [];
+  const accent = resolveTheme(module.theme).accent;
 
   const toggleSection = (index: number) => {
     setExpandedSections(prev => ({ ...prev, [index]: !prev[index] }));
@@ -130,14 +139,16 @@ export default function ArticleModuleDisplay({
         className={`overflow-y-auto pr-2 space-y-6 ${isFullscreen ? "flex-1" : "max-h-[70vh]"}`}
         onScroll={handleScroll}
       >
+        <BrandHeader title={module.title} kind="Article" logoUrl={module.logoUrl} theme={module.theme} />
+
         {module.heroImageUrl && (
           <div className="w-full aspect-video rounded-lg overflow-hidden mb-6">
             <img src={module.heroImageUrl} alt={module.title} className="w-full h-full object-cover" />
           </div>
         )}
 
-        {module.description && (
-          <p className="text-lg text-muted-foreground leading-relaxed">{module.description}</p>
+        {(module.introduction || module.description) && (
+          <p className="text-lg text-muted-foreground leading-relaxed whitespace-pre-wrap">{module.introduction || module.description}</p>
         )}
 
         {sections.map((section, index) => (
@@ -146,7 +157,7 @@ export default function ArticleModuleDisplay({
               onClick={() => toggleSection(index)}
               className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-muted/50 transition-colors"
             >
-              <h3 className="font-semibold text-foreground">{section.title}</h3>
+              <div><h3 className="font-semibold" style={{ color: accent }}>{section.heading || section.title}</h3>{section.subheading && <p className="text-xs text-muted-foreground">{section.subheading}</p>}</div>
               {expandedSections[index] ? (
                 <ChevronUp className="h-5 w-5 text-muted-foreground" />
               ) : (
@@ -158,7 +169,7 @@ export default function ArticleModuleDisplay({
               <CardContent className="pt-0 pb-4">
                 {section.imageUrl && (
                   <div className="w-full aspect-video rounded-lg overflow-hidden mb-4">
-                    <img src={section.imageUrl} alt={section.title} className="w-full h-full object-cover" />
+                    <img src={section.imageUrl} alt={section.heading || section.title || ""} className="w-full h-full object-cover" />
                   </div>
                 )}
                 <div className="prose prose-sm dark:prose-invert max-w-none">
@@ -172,11 +183,11 @@ export default function ArticleModuleDisplay({
           </Card>
         ))}
 
-        {module.summary && (
+        {(module.conclusion || module.summary) && (
           <Card className="bg-primary/5 border-primary/20">
             <CardContent className="p-4">
-              <h3 className="font-semibold text-primary mb-2">Summary</h3>
-              <p className="text-sm text-muted-foreground">{module.summary}</p>
+              <h3 className="font-semibold mb-2" style={{ color: accent }}>{module.conclusion ? "Conclusion" : "Summary"}</h3>
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{module.conclusion || module.summary}</p>
             </CardContent>
           </Card>
         )}

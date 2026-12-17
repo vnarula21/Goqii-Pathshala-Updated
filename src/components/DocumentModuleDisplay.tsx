@@ -7,9 +7,14 @@ import { Clock, FileText, BookOpen, CheckCircle, Lightbulb, Quote } from "lucide
 import { ModuleTimer, useModuleTimeTracking } from "./gamification/ModuleTimer";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import FullscreenButton from "@/components/FullscreenButton";
+import { BrandHeader } from "@/components/forge/BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 
 interface DocumentSection {
-  title: string;
+  title?: string;
+  sectionTitle?: string;
+  definitions?: string[];
+  recapBox?: string;
   content: string;
   bulletPoints?: string[];
   imageUrl?: string;
@@ -25,6 +30,8 @@ interface DocumentModuleDisplayProps {
   module: {
     title: string;
     description?: string;
+    logoUrl?: string;
+    theme?: any;
     sections?: DocumentSection[];
     definitions?: Definition[];
     learning_objectives?: string[];
@@ -53,6 +60,7 @@ export default function DocumentModuleDisplay({
   const { isFullscreen, toggleFullscreen } = useFullscreen(containerRef as React.RefObject<HTMLElement>);
 
   const sections = module.sections || [];
+  const accent = resolveTheme(module.theme).accent;
   const definitions = module.definitions || [];
   const learningObjectives = module.learning_objectives || [];
   const keyPoints = module.key_points || module.content_summary?.keyTakeaways || [];
@@ -117,6 +125,8 @@ export default function DocumentModuleDisplay({
         className={`overflow-y-auto pr-2 space-y-6 ${isFullscreen ? "flex-1" : "max-h-[70vh]"}`}
         onScroll={handleScroll}
       >
+        <BrandHeader title={module.title} kind="Document" logoUrl={module.logoUrl} theme={module.theme} />
+
         {(module.description || module.content_summary?.overview) && (
           <Card className="bg-muted/30">
             <CardContent className="p-4">
@@ -168,10 +178,20 @@ export default function DocumentModuleDisplay({
         {sections.map((section, index) => (
           <Card key={index}>
             <CardContent className="p-4">
-              <h3 className="font-semibold text-lg mb-3">{section.title}</h3>
+              <h3 className="font-semibold text-lg mb-3" style={{ color: accent }}>{section.sectionTitle || section.title}</h3>
+              {section.definitions && section.definitions.length > 0 && (
+                <div className="bg-muted/50 p-3 rounded-lg mb-4">
+                  <p className="font-medium text-sm mb-2">Key Terms</p>
+                  <ul className="space-y-1">
+                    {section.definitions.map((d, i) => (
+                      <li key={i} className="text-sm flex items-start gap-2"><span style={{ color: accent }}>•</span><span>{typeof d === "string" ? d : (d as any).term ? `${(d as any).term}: ${(d as any).definition}` : ""}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {section.imageUrl && (
                 <div className="w-full aspect-video rounded-lg overflow-hidden mb-4">
-                  <img src={section.imageUrl} alt={section.title} className="w-full h-full object-cover" />
+                  <img src={section.imageUrl} alt={section.sectionTitle || section.title || ""} className="w-full h-full object-cover" />
                 </div>
               )}
               <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed mb-4">{section.content}</p>
@@ -184,6 +204,12 @@ export default function DocumentModuleDisplay({
                     </li>
                   ))}
                 </ul>
+              )}
+              {section.recapBox && (
+                <div className="mt-4 rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-3">
+                  <p className="flex items-center gap-2 text-sm font-medium text-green-800 dark:text-green-300 mb-1"><CheckCircle className="h-4 w-4 text-green-600" /> Key Takeaway</p>
+                  <p className="text-sm text-green-700 dark:text-green-400">{section.recapBox}</p>
+                </div>
               )}
             </CardContent>
           </Card>

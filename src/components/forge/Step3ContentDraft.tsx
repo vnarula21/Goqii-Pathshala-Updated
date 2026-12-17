@@ -12,6 +12,7 @@ import VideoPreview from "./VideoPreview";
 import SlideGridPreview from "./slides/SlideGridPreview";
 import { normalizeSlides, withLegacyFields, slideHasImage, autoTheme, type DeckTheme } from "@/lib/slideSpec";
 import { imagePromptFor, useSlideImages } from "@/hooks/useSlideImages";
+import { prepareProse, missingProseImages, applyProseImage } from "@/lib/proseImages";
 
 interface Step3Props {
   forge: UseModuleForge;
@@ -53,6 +54,17 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
   /** Fills any slide that has an image slot but no picture. Pictures that already exist are kept. */
   const fillImages = async () => {
     const current = outputRef.current;
+    if (current && (current.type === "Article" || current.type === "Document")) {
+      const slots = missingProseImages(current.type, current.content);
+      const { failed } = await images.generateForSlots(slots, (key, url) => {
+        const latest = outputRef.current;
+        if (!latest) return;
+        setOutput({ ...latest, content: applyProseImage(latest.content, key, url) });
+      });
+      if (failed > 0) toast.warning(`${failed} image${failed > 1 ? "s" : ""} could not be created. You can retry them, or generate them one by one in the next step.`);
+      else if (slots.length > 0) toast.success("Images created. Review them in the next step.");
+      return;
+    }
     if (!current || current.type !== "PPT") return;
     const slides = normalizeSlides(current.content?.slides);
     const { failed } = await images.generateMissing(slides, (slideId, url) => {
@@ -74,8 +86,8 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
       return;
     }
     if (
-      generatedOutput?.type === "PPT" &&
-      !window.confirm("This creates the slides and all images again and replaces what you have now. Continue?")
+      (generatedOutput?.type === "PPT" || generatedOutput?.type === "Article" || generatedOutput?.type === "Document") &&
+      !window.confirm("This creates the content and all images again and replaces what you have now. Continue?")
     ) {
       return;
     }
@@ -93,12 +105,16 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
         forge.module.approvedPrompt || undefined,
       );
       if (cancelledRef.current) return;
-      if (selectedFormat === "PPT") finalOutput = prepareDeck(finalOutput, inputs.logoUrl, wantImages, inputs.brandTheme || autoTheme(inputs.topic || ""));
+      const theme = inputs.brandTheme || autoTheme(inputs.topic || "");
+      if (selectedFormat === "PPT") finalOutput = prepareDeck(finalOutput, inputs.logoUrl, wantImages, theme);
+      if (selectedFormat === "Article" || selectedFormat === "Document") {
+        finalOutput = { ...finalOutput, content: prepareProse(selectedFormat, finalOutput.content, { logoUrl: inputs.logoUrl, theme, wantImages }) };
+      }
 
       setOutput(finalOutput);
       setIsGenerating(false);
 
-      if (selectedFormat === "PPT" && wantImages) {
+      if ((selectedFormat === "PPT" || selectedFormat === "Article" || selectedFormat === "Document") && wantImages) {
         await fillImages();
       } else {
         toast.success("Content generated! Review and edit it in the next step.");
@@ -124,7 +140,9 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
   const missingImages =
     generatedOutput?.type === "PPT"
       ? normalizeSlides(generatedOutput.content?.slides).filter((s) => slideHasImage(s) && !s.imageUrl).length
-      : 0;
+      : generatedOutput?.type === "Article" || generatedOutput?.type === "Document"
+        ? missingProseImages(generatedOutput.type, generatedOutput.content).length
+        : 0;
 
   const renderPreview = () => {
     if (!generatedOutput) return null;
@@ -150,7 +168,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
           <div className="space-y-1">
             <p className="text-lg font-semibold">Writing your {selectedFormat === "PPT" ? "slides" : "module"}...</p>
             <p className="text-sm text-muted-foreground">
-              {selectedFormat === "PPT" && wantImages ? "Pictures for every slide are created right after the text." : "This usually takes under a minute."}
+              {(selectedFormat === "PPT" || selectedFormat === "Article" || selectedFormat === "Document") && wantImages ? "Pictures are created right after the text." : "This usually takes under a minute."}
             </p>
           </div>
           <div className="w-full max-w-xs">
@@ -195,7 +213,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
       <div>
         <h2 className="text-xl font-semibold mb-1">Generate Module</h2>
         <p className="text-sm text-muted-foreground">
-          AI will create your {selectedFormat} content{selectedFormat === "PPT" && wantImages ? " with one image per slide" : ""}.
+          AI will create your {selectedFormat} content{selectedFormat === "PPT" && wantImages ? " with one image per slide" : (selectedFormat === "Article" || selectedFormat === "Document") && wantImages ? " with pictures" : ""}.
           {inputs?.includeQuiz && " • Quiz will be generated in the next step"}
           {inputs?.includeAssignments && " • Assignments will be generated in the next step"}
         </p>
@@ -244,7 +262,7 @@ export default function Step3ContentDraft({ forge }: Step3Props) {
               <ImageIcon className="h-4 w-4" />
               <AlertDescription className="flex items-center justify-between gap-3">
                 <span>
-                  {missingImages} slide{missingImages > 1 ? "s have" : " has"} no image yet.
+                  {missingImages} image{missingImages > 1 ? "s are" : " is"} still missing.
                   {images.lastError ? ` Last error: ${images.lastError}` : ""}
                 </span>
                 <Button variant="outline" size="sm" onClick={fillImages}>

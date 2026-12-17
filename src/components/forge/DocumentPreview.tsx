@@ -1,6 +1,8 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
+import { BrandHeader } from "./BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 
 function sanitizeText(text: string): string {
   if (!text) return text;
@@ -56,16 +58,11 @@ export default function DocumentPreview({ content }: DocumentPreviewProps) {
     <ScrollArea className="h-[400px] pr-4">
       <div className="space-y-6">
         {/* Document Title */}
-        {content.title && (
-          <div className="flex items-center gap-3 border-b pb-4">
-            <BookOpen className="h-6 w-6 text-primary" />
-            <h1 className="text-2xl font-bold">{content.title}</h1>
-          </div>
-        )}
+        <BrandHeader title={content.title || "Untitled Document"} kind="Document" logoUrl={content.logoUrl} theme={content.theme} />
 
         {/* Sections */}
         {content.sections?.map((section: DocumentSection, idx: number) => (
-          <Card key={idx} className="border-l-4 border-l-primary">
+          <Card key={idx} className="border-l-4" style={{ borderLeftColor: resolveTheme(content.theme).accent }}>
             <CardHeader className="pb-2">
               {section.sectionTitle && (
                 <CardTitle className="text-lg">{section.sectionTitle}</CardTitle>

@@ -1,4 +1,6 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BrandHeader } from "./BrandHeader";
+import { resolveTheme } from "@/lib/slideSpec";
 
 function sanitizeText(text: string): string {
   if (!text) return text;
@@ -55,11 +57,7 @@ export default function ArticlePreview({ content }: ArticlePreviewProps) {
     <ScrollArea className="h-[400px] pr-4">
       <article className="prose prose-sm dark:prose-invert max-w-none space-y-4">
         {/* Title */}
-        {content.title && (
-          <h1 className="text-2xl font-bold text-foreground mb-4">
-            {content.title}
-          </h1>
-        )}
+        <BrandHeader title={content.title || "Untitled Article"} kind="Article" logoUrl={content.logoUrl} theme={content.theme} />
 
         {/* Hero Image */}
         {content.heroImageUrl && (
@@ -74,7 +72,7 @@ export default function ArticlePreview({ content }: ArticlePreviewProps) {
 
         {/* Introduction */}
         {content.introduction && (
-          <div className="bg-muted/50 p-4 rounded-lg border-l-4 border-primary">
+          <div className="bg-muted/50 p-4 rounded-lg border-l-4" style={{ borderColor: resolveTheme(content.theme).accent }}>
             <p className="text-muted-foreground italic">{sanitizeText(content.introduction)}</p>
           </div>
         )}
@@ -83,7 +81,7 @@ export default function ArticlePreview({ content }: ArticlePreviewProps) {
         {content.sections?.map((section: ArticleSection, idx: number) => (
           <section key={idx} className="space-y-2">
             {section.heading && (
-              <h2 className="text-lg font-semibold text-foreground mt-6">
+              <h2 className="text-lg font-semibold mt-6" style={{ color: resolveTheme(content.theme).accent }}>
                 {section.heading}
               </h2>
             )}
