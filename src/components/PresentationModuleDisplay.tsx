@@ -366,8 +366,18 @@ export default function PresentationModuleDisplay({ module, savedModuleId, timeL
                 </Button>
               </>
             ) : (
-              // Learners move forward one slide at a time (no going back or jumping ahead),
-              // otherwise a click-through deck with no audio could never be finished.
+              // Learners can go back one slide or forward one slide, but cannot jump ahead
+              // (the slide dots are disabled for them).
+              <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1"
+                onClick={() => setCurrentSlide(prev => Math.max(0, prev - 1))}
+                disabled={currentSlide === 0}
+              >
+                <ChevronLeft className="h-4 w-4" /> Previous
+              </Button>
               <Button
                 variant="default"
                 size="sm"
@@ -377,6 +387,7 @@ export default function PresentationModuleDisplay({ module, savedModuleId, timeL
               >
                 Next slide <ChevronRight className="h-4 w-4" />
               </Button>
+              </>
             )}
 
             <div className="flex items-center gap-1 mx-2">
