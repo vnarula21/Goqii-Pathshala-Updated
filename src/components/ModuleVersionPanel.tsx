@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 export default function ModuleVersionPanel({ module, isOwner }: { module: any; isOwner: boolean }) {
   const navigate = useNavigate();
   const { role } = useUserRole();
-  const canManage = isOwner || role === "sme_expert";
+  const canManage = isOwner || role === "sme_expert" || role === "admin";
 
   const { data: replacement } = useQuery({
     queryKey: ["module-replacement", module.id],
