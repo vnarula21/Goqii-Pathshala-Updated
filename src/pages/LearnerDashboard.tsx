@@ -525,6 +525,7 @@ export default function LearnerDashboard() {
                         grade={assignment.grade}
                         submittedFiles={assignment.submittedFiles}
                         managerComments={assignment.managerComments}
+                        onAction={assignment.onAction}
                       />
                     ))}
                   </div>
@@ -568,6 +569,7 @@ export default function LearnerDashboard() {
                         grade={assignment.grade}
                         submittedFiles={assignment.submittedFiles}
                         managerComments={assignment.managerComments}
+                        onAction={assignment.onAction}
                       />
                     ))}
                   </div>
