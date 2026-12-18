@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { ThumbnailPicker } from "@/components/ThumbnailPicker";
-import { CourseOrgAccess } from "@/components/CourseOrgAccess";
 import { generateThumbnail } from "@/lib/thumbnails";
-import { useUserRole } from "@/hooks/useUserRole";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Button } from "@/components/ui/button";
@@ -41,7 +39,6 @@ export default function CourseCreator() {
   const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
   const [selectedLevelId, setSelectedLevelId] = useState<string | undefined>();
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
-  const { role: myRole } = useUserRole();
 
   // Load existing course data if editing
   useEffect(() => {
@@ -224,12 +221,6 @@ export default function CourseCreator() {
                   Control who can access this course
                 </p>
               </div>
-
-              {visibility === "private" && myRole === "admin" && (
-                editId ? <CourseOrgAccess courseId={editId} /> : (
-                  <p className="text-xs text-muted-foreground">Save the course first, then choose which organisations can see it.</p>
-                )
-              )}
 
               <div>
                 <div className="flex items-center justify-between mb-2">
