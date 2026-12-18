@@ -1,0 +1,141 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, UserCheck, Inbox } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+interface Req {
+  id: string; course_id: string; user_id: string; status: string; created_at: string; handled_at: string | null;
+  learner: string; email: string; course: string;
+}
+
+export function usePendingRequestCount() {
+  const { data } = useQuery({
+    queryKey: ["access-requests-count"],
+    queryFn: async () => {
+      const { count } = await (supabase as any).from("course_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
+      return (count as number) || 0;
+    },
+  });
+  return data || 0;
+}
+
+/** Manager view: learners asking for a course they don't have, with a one-step way to give access. */
+export function AccessRequestsPanel() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [target, setTarget] = useState<Req | null>(null);
+  const [due, setDue] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ["access-requests"],
+    queryFn: async () => {
+      const { data: reqs, error } = await (supabase as any)
+        .from("course_access_requests").select("*").order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      const list = (reqs || []) as any[];
+      if (!list.length) return [] as Req[];
+      const [{ data: profs }, { data: courses }] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, email").in("id", [...new Set(list.map((r) => r.user_id))]),
+        supabase.from("courses").select("id, title").in("id", [...new Set(list.map((r) => r.course_id))]),
+      ]);
+      const pm = new Map((profs || []).map((p: any) => [p.id, p]));
+      const cm = new Map((courses || []).map((c: any) => [c.id, c.title]));
+      return list.map((r) => ({
+        ...r,
+        learner: (pm.get(r.user_id) as any)?.full_name || (pm.get(r.user_id) as any)?.email || "Learner",
+        email: (pm.get(r.user_id) as any)?.email || "",
+        course: (cm.get(r.course_id) as string) || "Course",
+      })) as Req[];
+    },
+  });
+
+  const pending = rows.filter((r) => r.status === "pending");
+  const handled = rows.filter((r) => r.status !== "pending").slice(0, 15);
+
+  const give = async () => {
+    if (!target) return;
+    setSaving(true);
+    // The database tags this assignment "on request" and closes the request + notifies the learner.
+    const { error } = await supabase.from("course_assignments").upsert(
+      [{ course_id: target.course_id, user_id: target.user_id, assigned_by: user?.id, due_date: due ? new Date(due).toISOString() : null }],
+      { onConflict: "course_id,user_id", ignoreDuplicates: true }
+    );
+    setSaving(false);
+    if (error) return toast.error("Could not give access: " + error.message);
+    toast.success(`${target.learner} now has "${target.course}"`);
+    setTarget(null); setDue("");
+    ["access-requests", "access-requests-count", "course-assignments", "course-progress-summary", "notifications"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  };
+
+  if (isLoading) return <div className="py-12 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="font-semibold mb-1">Waiting for you ({pending.length})</h3>
+        <p className="text-sm text-muted-foreground mb-3">
+          These learners asked for a course that isn't assigned to them. Giving access assigns it to that learner only, not to everyone.
+        </p>
+        {pending.length === 0 ? (
+          <Card><CardContent className="py-10 text-center text-muted-foreground"><Inbox className="h-8 w-8 mx-auto mb-2 opacity-50" />No pending requests</CardContent></Card>
+        ) : (
+          <div className="space-y-2">
+            {pending.map((r) => (
+              <Card key={r.id}>
+                <CardContent className="py-3 flex items-center gap-4 flex-wrap">
+                  <div className="flex-1 min-w-[220px]">
+                    <p className="font-medium">{r.learner} <span className="text-muted-foreground font-normal text-sm">{r.email}</span></p>
+                    <p className="text-sm">wants <span className="font-medium">{r.course}</span> · <span className="text-muted-foreground">{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</span></p>
+                  </div>
+                  <Button size="sm" onClick={() => { setTarget(r); setDue(""); }}><UserCheck className="h-4 w-4 mr-1.5" />Give access</Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {handled.length > 0 && (
+        <div>
+          <h3 className="font-semibold mb-3">Recently handled</h3>
+          <div className="space-y-2">
+            {handled.map((r) => (
+              <Card key={r.id}>
+                <CardContent className="py-3 flex items-center gap-3 flex-wrap text-sm">
+                  <span className="font-medium">{r.learner}</span><span className="text-muted-foreground">→</span><span>{r.course}</span>
+                  <Badge variant="secondary" className="ml-auto">Access given{r.handled_at ? ` · ${formatDistanceToNow(new Date(r.handled_at), { addSuffix: true })}` : ""}</Badge>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Give access</DialogTitle>
+            <DialogDescription>Assign "{target?.course}" to {target?.learner} only. They will be notified.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Due date (optional)</label>
+            <Input type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTarget(null)}>Cancel</Button>
+            <Button onClick={give} disabled={saving}>{saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}Give access</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

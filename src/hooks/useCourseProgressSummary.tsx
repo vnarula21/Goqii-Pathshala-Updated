@@ -8,6 +8,8 @@ export interface CourseProgressSummary {
   completedCount: number;
   inProgressCount: number;
   avgScore: number | null;
+  /** Learners who got this course individually after asking for it (not assigned to everyone). */
+  requestedCount: number;
 }
 
 export function useCourseProgressSummary() {
@@ -18,7 +20,7 @@ export function useCourseProgressSummary() {
       // (or all orgs for admin) - see the org-isolation fix.
       const { data: assignments, error: assignmentsError } = await supabase
         .from("course_assignments")
-        .select("course_id, user_id, course:courses(id, title)");
+        .select("course_id, user_id, assignment_source, course:courses(id, title)");
 
       if (assignmentsError) throw assignmentsError;
 
@@ -32,6 +34,10 @@ export function useCourseProgressSummary() {
 
       if (progressError) throw progressError;
 
+      const requestedBy = new Map<string, number>();
+      for (const a of (assignments || []) as any[]) {
+        if (a.assignment_source === "request") requestedBy.set(a.course_id, (requestedBy.get(a.course_id) || 0) + 1);
+      }
       const courseMap = new Map<string, { title: string; assignedUserIds: Set<string> }>();
       for (const a of assignments || []) {
         if (!courseMap.has(a.course_id)) {
@@ -63,6 +69,7 @@ export function useCourseProgressSummary() {
             completedCount,
             inProgressCount: assignedUserIds.size - completedCount,
             avgScore,
+            requestedCount: requestedBy.get(courseId) || 0,
           };
         }
       );

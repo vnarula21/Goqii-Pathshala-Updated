@@ -11,23 +11,37 @@ import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 export function NotificationBell() {
   const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications();
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+
+  /** Where a notification should take the person who clicked it. */
+  const destinationFor = (n: { type: string; metadata?: Record<string, any> }): string | null => {
+    const m = n.metadata || {};
+    switch (n.type) {
+      case "access_request": return "/manager/progress?tab=requests";
+      case "access_granted": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
+      case "module_updated":
+      case "assignment_graded": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
+      case "refresher_due": return "/learner";
+      default: return null;
+    }
+  };
 
   // Only show unread notifications
   const unreadNotifications = notifications?.filter((n) => !n.is_read) || [];
 
-  const handleNotificationClick = (notificationId: string, title: string) => {
-    markAsRead.mutate(notificationId, {
+  const handleNotificationClick = (n: { id: string; title: string; type: string; metadata?: Record<string, any> }) => {
+    const dest = destinationFor(n);
+    markAsRead.mutate(n.id, {
       onSuccess: () => {
-        toast({
-          title: "Notification dismissed",
-          description: `"${title}" marked as read`,
-        });
+        if (!dest) toast({ title: "Notification dismissed", description: `"${n.title}" marked as read` });
       },
     });
+    if (dest) { setOpen(false); navigate(dest); }
   };
 
   const handleMarkAllAsRead = () => {
@@ -94,7 +108,7 @@ export function NotificationBell() {
                 <div
                   key={notification.id}
                   className="p-4 hover:bg-muted/50 cursor-pointer transition-colors bg-primary/5 group"
-                  onClick={() => handleNotificationClick(notification.id, notification.title)}
+                  onClick={() => handleNotificationClick(notification)}
                 >
                   <div className="flex items-start gap-3">
                     <div className="h-2 w-2 mt-2 rounded-full shrink-0 bg-primary" />
@@ -126,7 +140,7 @@ export function NotificationBell() {
         {unreadNotifications.length > 0 && (
           <div className="p-2 border-t bg-muted/30">
             <p className="text-xs text-center text-muted-foreground">
-              Click a notification to dismiss it
+              Click a notification to open it
             </p>
           </div>
         )}

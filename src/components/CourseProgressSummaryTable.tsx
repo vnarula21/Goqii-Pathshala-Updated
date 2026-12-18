@@ -100,7 +100,14 @@ export function CourseProgressSummaryTable() {
                 return (
                   <TableRow key={s.courseId}>
                     <TableCell className="font-medium">{s.courseTitle}</TableCell>
-                    <TableCell>{s.totalAssigned} learners</TableCell>
+                    <TableCell>
+                      {s.totalAssigned} learners
+                      {s.requestedCount > 0 && (
+                        <Badge variant="outline" className="ml-2 text-xs font-normal border-amber-500/60 text-amber-700 bg-amber-50">
+                          {s.requestedCount} on request
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2 min-w-[180px]">
                         <Progress value={completionPercent} className="h-2 flex-1" />

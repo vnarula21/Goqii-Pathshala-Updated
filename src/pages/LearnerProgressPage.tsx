@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { AccessRequestsPanel, usePendingRequestCount } from "@/components/AccessRequestsPanel";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Button } from "@/components/ui/button";
 import { LearnerProgressTable } from "@/components/LearnerProgressTable";
@@ -7,6 +8,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft } from "lucide-react";
 
 export default function LearnerProgressPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "learners";
+  const pendingCount = usePendingRequestCount();
   return (
     <AppSidebar>
       <div className="min-h-screen bg-background">
@@ -26,16 +30,23 @@ export default function LearnerProgressPage() {
             </div>
           </div>
 
-          <Tabs defaultValue="learners">
+          <Tabs value={tab} onValueChange={(v) => setParams(v === "learners" ? {} : { tab: v }, { replace: true })}>
             <TabsList className="mb-4">
               <TabsTrigger value="learners">Learner Progress</TabsTrigger>
               <TabsTrigger value="courses">Course Progress</TabsTrigger>
+              <TabsTrigger value="requests" className="gap-2">
+                Access Requests
+                {pendingCount > 0 && <span className="h-5 min-w-5 px-1 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center">{pendingCount}</span>}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="learners">
               <LearnerProgressTable />
             </TabsContent>
             <TabsContent value="courses">
               <CourseProgressSummaryTable />
+            </TabsContent>
+            <TabsContent value="requests">
+              <AccessRequestsPanel />
             </TabsContent>
           </Tabs>
         </div>
