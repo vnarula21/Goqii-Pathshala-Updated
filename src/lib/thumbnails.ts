@@ -7,21 +7,46 @@ export function thumbnailPrompt(title: string, description?: string | null) {
   return `Cover illustration for a workplace training ${about ? "about" : "titled"} "${title}"${about ? `: ${about}` : ""}. One simple, friendly scene with people or objects that conveys the topic.`;
 }
 
-export async function generateThumbnail(title: string, description?: string | null): Promise<string> {
-  return generateSlideImage(thumbnailPrompt(title, description), title);
+/** Every cover is stored at the same size and shape: 1280x720 (16:9) JPEG, centre-cropped. */
+async function toCover(blob: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(blob);
+  const W = 1280, H = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  const scale = Math.max(W / bmp.width, H / bmp.height);
+  const w = bmp.width * scale, h = bmp.height * scale;
+  ctx.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+  return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not process picture"))), "image/jpeg", 0.88));
 }
 
-/** Uploads a picture the user chose and returns its public URL. */
-export async function uploadThumbnail(file: File): Promise<string> {
+async function storeCover(blob: Blob): Promise<string> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error("Not signed in");
-  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error("Use a PNG, JPG or WebP picture");
-  if (file.size > 3 * 1024 * 1024) throw new Error("Picture must be under 3 MB");
-  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-  const path = `${u.user.id}/thumbnails/${Date.now()}.${ext}`;
-  const { error } = await supabase.storage.from("module-files").upload(path, file, { contentType: file.type, upsert: true });
+  const cover = await toCover(blob);
+  const path = `${u.user.id}/thumbnails/${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("module-files").upload(path, cover, { contentType: "image/jpeg", upsert: true });
   if (error) throw error;
   return supabase.storage.from("module-files").getPublicUrl(path).data.publicUrl;
+}
+
+export async function generateThumbnail(title: string, description?: string | null): Promise<string> {
+  const raw = await generateSlideImage(thumbnailPrompt(title, description), title);
+  try {
+    const r = await fetch(raw);
+    if (!r.ok) throw new Error("fetch failed");
+    return await storeCover(await r.blob());
+  } catch (e) {
+    console.warn("Could not resize generated cover, using original:", e);
+    return raw;
+  }
+}
+
+/** Uploads a picture the user chose; it is resized to the standard cover shape. Returns its public URL. */
+export async function uploadThumbnail(file: File): Promise<string> {
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error("Use a PNG, JPG or WebP picture");
+  if (file.size > 5 * 1024 * 1024) throw new Error("Picture must be under 5 MB");
+  return storeCover(file);
 }
 
 /** Best effort: makes a picture for a saved module that has none. Never throws. */

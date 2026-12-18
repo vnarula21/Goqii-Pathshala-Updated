@@ -17,7 +17,14 @@ function pick(seed: string) {
 
 /** Course or module cover: the picture if there is one, otherwise a coloured card with the title. */
 export function CourseCover({ title, src, className }: { title: string; src?: string | null; className?: string }) {
-  if (src) return <img src={src} alt={title} className={cn("w-full h-full object-cover", className)} loading="lazy" />;
+  if (src)
+    // Older pictures may not be 16:9: show them whole over a blurred copy instead of zooming in.
+    return (
+      <div className={cn("relative w-full h-full overflow-hidden bg-muted", className)}>
+        <img src={src} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-60" loading="lazy" />
+        <img src={src} alt={title} className="relative w-full h-full object-contain" loading="lazy" />
+      </div>
+    );
   const [a, b] = pick(title || "course");
   return (
     <div className={cn("w-full h-full flex items-end p-3", className)} style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}>
