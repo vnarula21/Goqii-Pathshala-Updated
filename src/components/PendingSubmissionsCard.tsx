@@ -3,13 +3,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAllSubmissions, AssessmentSubmission } from "@/hooks/useAssessmentSubmissions";
+import { useAllModuleSubmissions } from "@/hooks/useModuleAssignmentSubmissions";
 import { SubmissionReviewer } from "./SubmissionReviewer";
 import { formatDistanceToNow } from "date-fns";
 import { FileText, User, Clock, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function PendingSubmissionsCard() {
-  const { pendingSubmissions, isLoading } = useAllSubmissions();
+  const { pendingSubmissions: coursePending, isLoading: l1 } = useAllSubmissions();
+  const { pendingSubmissions: modulePending, isLoading: l2 } = useAllModuleSubmissions();
+  const isLoading = l1 || l2;
+  const pendingSubmissions = ([...coursePending, ...(modulePending as any[])] as AssessmentSubmission[]).sort(
+    (a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime()
+  );
   const [selectedSubmission, setSelectedSubmission] = useState<AssessmentSubmission | null>(null);
 
   if (isLoading) {

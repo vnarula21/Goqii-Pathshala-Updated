@@ -188,3 +188,83 @@ export function useSubmitModuleAssignment() {
     },
   });
 }
+
+/** For managers/admins: module-assignment submissions from learners of their organisation (RLS scopes it). */
+export function useAllModuleSubmissions() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const { data: submissions, isLoading } = useQuery({
+    queryKey: ["all-module-submissions"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("module_assignment_submissions" as any)
+        .select("*")
+        .in("status", ["submitted", "graded", "needs_revision"])
+        .order("submitted_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const rows = (data || []) as any[];
+      if (rows.length === 0) return [];
+      const uniq = (k: string) => [...new Set(rows.map((r) => r[k]))] as string[];
+      const [{ data: profs }, { data: courses }, { data: assigns }] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, email").in("id", uniq("user_id")),
+        supabase.from("courses").select("id, title").in("id", uniq("course_id")),
+        supabase.from("module_assignments" as any).select("id, title, module_name, description:goal").in("id", uniq("module_assignment_id")),
+      ]);
+      const pm = new Map((profs || []).map((p: any) => [p.id, p]));
+      const cm = new Map((courses || []).map((c: any) => [c.id, c]));
+      const am = new Map(((assigns || []) as any[]).map((a) => [a.id, a]));
+      // Shaped like a course-assessment submission so the same review screen can be used.
+      return rows.map((s) => {
+        const a: any = am.get(s.module_assignment_id);
+        return {
+          ...s,
+          kind: "module" as const,
+          assessment_id: s.module_assignment_id,
+          submitted_files: (Array.isArray(s.submitted_files) ? s.submitted_files : []) as SubmittedFile[],
+          max_score: s.max_score ?? 100,
+          user: pm.get(s.user_id),
+          course: cm.get(s.course_id),
+          assessment: { id: s.module_assignment_id, title: a ? `${a.module_name ? a.module_name + " — " : ""}${a.title}` : "Module assignment", description: a?.description, max_score: s.max_score ?? 100 },
+        };
+      });
+    },
+  });
+
+  const pendingSubmissions = (submissions || []).filter((s: any) => s.status === "submitted");
+
+  const gradeSubmission = useMutation({
+    mutationFn: async ({ submissionId, score, comments, status = "graded" }: {
+      submissionId: string; score: number; comments?: string; status?: "graded" | "needs_revision";
+    }) => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not authenticated");
+      const row: any = (submissions || []).find((s: any) => s.id === submissionId);
+      const { error } = await supabase
+        .from("module_assignment_submissions" as any)
+        .update({ score, manager_comments: comments ?? null, status, graded_at: new Date().toISOString(), graded_by: u.user.id })
+        .eq("id", submissionId);
+      if (error) throw error;
+      if (row) {
+        const title = row.assessment?.title || "Assignment";
+        await supabase.from("notifications").insert({
+          user_id: row.user_id,
+          type: "assignment_graded",
+          title: status === "needs_revision" ? "Assignment Needs Revision" : "Assignment Graded",
+          message: status === "needs_revision"
+            ? `Your assignment "${title}" needs revision. Please review the feedback and resubmit.`
+            : `Your assignment "${title}" has been graded. Score: ${score}/${row.max_score}`,
+          metadata: { submission_id: submissionId, course_id: row.course_id, module_id: row.module_id, score, max_score: row.max_score, status, kind: "module" },
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["all-module-submissions"] });
+      toast({ title: "Submission graded successfully" });
+    },
+    onError: (e: any) => toast({ title: "Failed to grade", description: e.message, variant: "destructive" }),
+  });
+
+  return { submissions: submissions || [], pendingSubmissions, isLoading, gradeSubmission };
+}

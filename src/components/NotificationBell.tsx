@@ -22,6 +22,7 @@ export function NotificationBell() {
   const destinationFor = (n: { type: string; metadata?: Record<string, any> }): string | null => {
     const m = n.metadata || {};
     switch (n.type) {
+      case "assignment_submitted": return "/manager";
       case "access_request": return "/manager/progress?tab=requests";
       case "access_granted": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
       case "module_updated":

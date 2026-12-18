@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { useLearners } from "@/hooks/useLearners";
 import { useCourseLibrary } from "@/hooks/useCourseLibrary";
 import { useAllSubmissions } from "@/hooks/useAssessmentSubmissions";
+import { useAllModuleSubmissions } from "@/hooks/useModuleAssignmentSubmissions";
 import { CourseAssignmentFlow } from "@/components/CourseAssignmentFlow";
 import { PendingSubmissionsCard } from "@/components/PendingSubmissionsCard";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +37,9 @@ export default function ManagerDashboard() {
   
   const { learners, isLoading: learnersLoading } = useLearners();
   const { courses, isLoading: coursesLoading } = useCourseLibrary();
-  const { pendingSubmissions, isLoading: submissionsLoading } = useAllSubmissions();
+  const { pendingSubmissions: coursePending, isLoading: submissionsLoading } = useAllSubmissions();
+  const { pendingSubmissions: modulePending } = useAllModuleSubmissions();
+  const pendingSubmissions = [...coursePending, ...modulePending];
 
   const isLoading = learnersLoading || coursesLoading || submissionsLoading;
 

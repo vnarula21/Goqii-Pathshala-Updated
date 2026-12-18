@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AssessmentSubmission, useAllSubmissions } from "@/hooks/useAssessmentSubmissions";
+import { useAllModuleSubmissions } from "@/hooks/useModuleAssignmentSubmissions";
 import { formatDistanceToNow } from "date-fns";
 import { FileText, ExternalLink, User, Clock, CheckCircle } from "lucide-react";
 
@@ -31,7 +32,9 @@ export function SubmissionReviewer({
   const [comments, setComments] = useState(submission.manager_comments || "");
   const [needsRevision, setNeedsRevision] = useState(false);
 
-  const { gradeSubmission } = useAllSubmissions();
+  const courseSide = useAllSubmissions();
+  const moduleSide = useAllModuleSubmissions();
+  const gradeSubmission = (submission as any).kind === "module" ? moduleSide.gradeSubmission : courseSide.gradeSubmission;
 
   const handleGrade = async () => {
     const numScore = parseInt(score);
