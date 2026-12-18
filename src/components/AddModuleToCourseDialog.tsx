@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Search, Plus, Loader2, FileText, Presentation, Video, File } from "lucide-react";
 import { toast } from "sonner";
+import { useModuleAssignmentCounts } from "@/hooks/useModuleAssignments";
 
 interface Module {
   id: string;
@@ -66,6 +67,8 @@ export function AddModuleToCourseDialog({
     },
     enabled: open,
   });
+
+  const { data: assignmentCounts = {} } = useModuleAssignmentCounts(modules.map((m) => m.id));
 
   // Filter out already added modules and apply search
   const availableModules = useMemo(() => {
@@ -243,9 +246,16 @@ export function AddModuleToCourseDialog({
                           <p className="text-xs text-muted-foreground line-clamp-1">
                             {module.description || "No description"}
                           </p>
-                          <Badge variant="outline" className="text-xs mt-1">
-                            {module.module_type}
-                          </Badge>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            <Badge variant="outline" className="text-xs">{module.module_type}</Badge>
+                            {((assignmentCounts as Record<string, number>)[module.id] || 0) > 0 ? (
+                              <Badge variant="secondary" className="text-xs">
+                                {(assignmentCounts as Record<string, number>)[module.id]} assignment(s) attached
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs text-muted-foreground">No assignment</Badge>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </Card>

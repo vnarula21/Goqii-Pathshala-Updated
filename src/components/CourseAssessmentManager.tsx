@@ -19,14 +19,18 @@ import {
 import { Label } from "@/components/ui/label";
 import { useAssessments } from "@/hooks/useAssessments";
 import { useCourseAssessments } from "@/hooks/useCourseAssessments";
+import { useModuleAssignmentCounts } from "@/hooks/useModuleAssignments";
 import { DUE_DATE_PRESETS } from "@/lib/relativeDeadlines";
 import { Plus, Trash2, Calendar, FileText } from "lucide-react";
 
 interface CourseAssessmentManagerProps {
   courseId: string;
+  moduleIds?: string[];
 }
 
-export function CourseAssessmentManager({ courseId }: CourseAssessmentManagerProps) {
+export function CourseAssessmentManager({ courseId, moduleIds = [] }: CourseAssessmentManagerProps) {
+  const { data: moduleCounts = {} } = useModuleAssignmentCounts(moduleIds);
+  const fromModules = Object.values(moduleCounts as Record<string, number>).reduce((a, b) => a + b, 0);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState("");
   const [dueDaysAfterStart, setDueDaysAfterStart] = useState("none");
@@ -61,12 +65,19 @@ export function CourseAssessmentManager({ courseId }: CourseAssessmentManagerPro
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">Course Assignments</CardTitle>
+          <div>
+            <CardTitle className="text-lg">Extra Course Assignments (optional)</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              {fromModules > 0
+                ? `Assignments created with your modules are already included automatically (${fromModules} so far). You only need this for an additional assignment that applies to the whole course.`
+                : "Assignments attached to a module are included automatically. Use this only for an additional assignment that applies to the whole course."}
+            </p>
+          </div>
           <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
                 <Plus className="h-4 w-4 mr-1" />
-                Add Assignment
+                Add extra assignment
               </Button>
             </DialogTrigger>
             <DialogContent>
@@ -139,8 +150,7 @@ export function CourseAssessmentManager({ courseId }: CourseAssessmentManagerPro
         ) : courseAssessments?.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>No assignments added to this course</p>
-            <p className="text-sm">Add assignments for learners to complete</p>
+            <p>No extra course-wide assignments</p>
           </div>
         ) : (
           <div className="space-y-3">

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useModuleAssignmentCounts } from "@/hooks/useModuleAssignments";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { Search, GripVertical, X, FileText, Presentation } from "lucide-react";
@@ -36,6 +37,18 @@ export function ModuleSelector({ selectedModuleIds, onSelectionChange }: ModuleS
       return data as Module[];
     },
   });
+
+  // How many assignments each module already has attached (created together with the module)
+  const allIds = useMemo(() => modules.map((m) => m.id), [modules]);
+  const { data: assignmentCounts = {} } = useModuleAssignmentCounts(allIds);
+  const AssignmentBadge = ({ id }: { id: string }) => {
+    const n = (assignmentCounts as Record<string, number>)[id] || 0;
+    return n > 0 ? (
+      <Badge variant="secondary" className="text-xs">{n} assignment{n > 1 ? "s" : ""} attached</Badge>
+    ) : (
+      <Badge variant="outline" className="text-xs text-muted-foreground">No assignment</Badge>
+    );
+  };
 
   const filteredModules = useMemo(() => {
     if (!searchQuery) return modules;
@@ -120,9 +133,10 @@ export function ModuleSelector({ selectedModuleIds, onSelectionChange }: ModuleS
                       <p className="text-xs text-muted-foreground line-clamp-1">
                         {module.description || "No description"}
                       </p>
-                      <Badge variant="outline" className="text-xs mt-1">
-                        {module.module_type}
-                      </Badge>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        <Badge variant="outline" className="text-xs">{module.module_type}</Badge>
+                        <AssignmentBadge id={module.id} />
+                      </div>
                     </div>
                   </div>
                 </Card>
@@ -172,9 +186,10 @@ export function ModuleSelector({ selectedModuleIds, onSelectionChange }: ModuleS
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-sm line-clamp-1">{module.title}</p>
-                      <Badge variant="outline" className="text-xs">
-                        {module.module_type}
-                      </Badge>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant="outline" className="text-xs">{module.module_type}</Badge>
+                        <AssignmentBadge id={module.id} />
+                      </div>
                     </div>
                     <Button
                       variant="ghost"

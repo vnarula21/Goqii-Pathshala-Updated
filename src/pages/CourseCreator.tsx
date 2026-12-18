@@ -266,7 +266,7 @@ export default function CourseCreator() {
           </Card>
 
           {editId && (
-            <CourseAssessmentManager courseId={editId} />
+            <CourseAssessmentManager courseId={editId} moduleIds={selectedModuleIds} />
           )}
         </div>
         </div>
