@@ -459,10 +459,10 @@ export default function CourseViewer() {
     return (
       <div className="min-h-screen bg-background">
         {/* Header that appears on hover */}
-        <div className="group fixed top-0 left-0 right-0 z-50">
-          <div className="h-2 w-full" /> {/* Hover trigger area */}
-          <div className="border-b bg-card/95 backdrop-blur-sm px-4 py-3 opacity-0 -translate-y-full transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
-            <div className="container mx-auto flex items-center gap-4">
+        <div className="group fixed top-0 left-0 w-72 z-50">
+          <div className="h-2 w-full" /> {/* Hover trigger area (left corner only, so the fullscreen button on the right is never covered) */}
+          <div className="border-b border-r rounded-br-lg bg-card/95 backdrop-blur-sm px-3 py-2 opacity-0 -translate-y-full transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
+            <div className="flex items-center gap-3">
               <Button
                 variant="ghost"
                 size="sm"

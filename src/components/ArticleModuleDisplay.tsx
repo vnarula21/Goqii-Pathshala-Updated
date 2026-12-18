@@ -1,12 +1,11 @@
-import { useState, useRef } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useRef, useState } from "react";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Clock, BookOpen, ChevronDown, ChevronUp } from "lucide-react";
+import { Clock, BookOpen } from "lucide-react";
 import { ModuleTimer, useModuleTimeTracking } from "./gamification/ModuleTimer";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import FullscreenButton from "@/components/FullscreenButton";
-import { BrandHeader } from "@/components/forge/BrandHeader";
 import { resolveTheme } from "@/lib/slideSpec";
 
 interface ArticleSection {
@@ -16,10 +15,7 @@ interface ArticleSection {
   content: string;
   imageUrl?: string;
   imageSuggestion?: string;
-  callout?: {
-    type: string;
-    content: string;
-  };
+  callout?: { type: string; content: string };
 }
 
 interface ArticleModuleDisplayProps {
@@ -41,48 +37,50 @@ interface ArticleModuleDisplayProps {
   onModuleComplete?: () => void;
 }
 
-export default function ArticleModuleDisplay({ 
-  module, 
-  savedModuleId, 
-  timeLimitMinutes,
-  onModuleComplete 
-}: ArticleModuleDisplayProps) {
-  const [expandedSections, setExpandedSections] = useState<Record<number, boolean>>({});
+const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
+
+/** Paragraphs: blank lines split paragraphs, so long text reads like a letter, not a wall. */
+function Paragraphs({ text, className = "" }: { text: string; className?: string }) {
+  return (
+    <>
+      {text
+        .split(/\n{2,}|\r\n\r\n/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p, i) => (
+          <p key={i} className={className}>
+            {p}
+          </p>
+        ))}
+    </>
+  );
+}
+
+export default function ArticleModuleDisplay({ module, savedModuleId, timeLimitMinutes, onModuleComplete }: ArticleModuleDisplayProps) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const { isTimeUp, handleTimeUp, hasTimeLimit } = useModuleTimeTracking(savedModuleId, timeLimitMinutes);
   const containerRef = useRef<HTMLDivElement>(null);
   const { isFullscreen, toggleFullscreen } = useFullscreen(containerRef as React.RefObject<HTMLElement>);
 
   const sections = module.sections || [];
-  const accent = resolveTheme(module.theme).accent;
-
-  const toggleSection = (index: number) => {
-    setExpandedSections(prev => ({ ...prev, [index]: !prev[index] }));
-  };
+  const theme = resolveTheme(module.theme);
+  const intro = module.introduction || module.description;
+  const closing = module.conclusion || module.summary;
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const element = e.currentTarget;
-    const scrollPercentage = (element.scrollTop / (element.scrollHeight - element.clientHeight)) * 100;
-    setScrollProgress(Math.min(100, Math.max(0, scrollPercentage)));
-    if (scrollPercentage >= 95 && onModuleComplete) {
-      onModuleComplete();
-    }
+    const el = e.currentTarget;
+    const max = el.scrollHeight - el.clientHeight;
+    const pct = max > 0 ? (el.scrollTop / max) * 100 : 100;
+    setScrollProgress(Math.min(100, Math.max(0, pct)));
+    if (pct >= 95 && onModuleComplete) onModuleComplete();
   };
 
-  const renderCallout = (callout: { type: string; content: string }) => {
-    const calloutStyles: Record<string, string> = {
-      tip: "bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200",
-      warning: "bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200",
-      info: "bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200",
-      note: "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300",
-    };
-    return (
-      <div className={`p-4 rounded-lg border-l-4 ${calloutStyles[callout.type] || calloutStyles.note}`}>
-        <p className="text-sm font-medium capitalize mb-1">{callout.type}</p>
-        <p className="text-sm">{callout.content}</p>
-      </div>
-    );
-  };
+  const renderCallout = (callout: { type: string; content: string }) => (
+    <div className="mt-4 border-l-4 pl-4 py-2 text-sm italic text-muted-foreground" style={{ borderColor: theme.accent }}>
+      <span className="not-italic font-semibold capitalize" style={{ color: theme.accent }}>{callout.type}: </span>
+      {callout.content}
+    </div>
+  );
 
   if (sections.length === 0) {
     return (
@@ -95,7 +93,7 @@ export default function ArticleModuleDisplay({
   }
 
   return (
-    <div ref={containerRef} className={`w-full ${isFullscreen ? "bg-background p-6 flex flex-col h-screen overflow-hidden" : ""}`}>
+    <div ref={containerRef} className={`w-full ${isFullscreen ? "bg-muted/40 p-4 flex flex-col h-screen overflow-hidden" : ""}`}>
       {hasTimeLimit && timeLimitMinutes && !isFullscreen && (
         <div className="mb-4">
           <ModuleTimer timeLimitMinutes={timeLimitMinutes} onTimeUp={handleTimeUp} showPauseButton={true} />
@@ -112,85 +110,79 @@ export default function ArticleModuleDisplay({
         </Card>
       )}
 
-      {/* Reading Progress */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm pb-2 mb-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-bold text-foreground">{module.title}</h1>
-            {hasTimeLimit && timeLimitMinutes && (
-              <Badge variant="outline" className="gap-1 text-xs">
-                <Clock className="h-3 w-3" />
-                {timeLimitMinutes} min
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {module.readingTimeMinutes && (
-              <Badge variant="secondary" className="text-xs">~{module.readingTimeMinutes} min read</Badge>
-            )}
-            <FullscreenButton isFullscreen={isFullscreen} onToggle={toggleFullscreen} />
-          </div>
-        </div>
-        <Progress value={scrollProgress} className="h-1" />
+      {/* Slim reading bar */}
+      <div className="max-w-3xl mx-auto w-full flex items-center gap-3 pb-2">
+        <Progress value={scrollProgress} className="h-1 flex-1" />
+        {module.readingTimeMinutes && <Badge variant="secondary" className="text-xs">~{module.readingTimeMinutes} min read</Badge>}
+        {hasTimeLimit && timeLimitMinutes && (
+          <Badge variant="outline" className="gap-1 text-xs"><Clock className="h-3 w-3" />{timeLimitMinutes} min</Badge>
+        )}
+        <FullscreenButton isFullscreen={isFullscreen} onToggle={toggleFullscreen} size="icon" />
       </div>
 
-      {/* Article Content */}
-      <div 
-        className={`overflow-y-auto pr-2 space-y-6 ${isFullscreen ? "flex-1" : "max-h-[70vh]"}`}
-        onScroll={handleScroll}
-      >
-        <BrandHeader title={module.title} kind="Article" logoUrl={module.logoUrl} theme={module.theme} />
+      {/* The letter */}
+      <div className={`overflow-y-auto ${isFullscreen ? "flex-1" : "max-h-[75vh]"} rounded-lg bg-muted/40 px-2 py-6 sm:px-6`} onScroll={handleScroll}>
+        <article className="mx-auto max-w-[680px] bg-card text-card-foreground shadow-sm border rounded-sm px-6 py-8 sm:px-12 sm:py-12" style={{ fontFamily: SERIF }}>
+          {/* Masthead */}
+          <header className="text-center">
+            {module.logoUrl && <img src={module.logoUrl} alt="" className="h-9 mx-auto mb-4 object-contain" />}
+            <div className="h-1 w-16 mx-auto mb-4 rounded" style={{ background: theme.accent }} />
+            <p className="text-[11px] uppercase tracking-[0.25em] text-muted-foreground mb-3">Article</p>
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight" style={{ color: theme.accentDark }}>{module.title}</h1>
+            <div className="mt-6 border-t border-b py-2 text-xs text-muted-foreground tracking-wide flex justify-center gap-4">
+              <span>{sections.length} parts</span>
+              {module.readingTimeMinutes ? <span>{module.readingTimeMinutes} min read</span> : null}
+            </div>
+          </header>
 
-        {module.heroImageUrl && (
-          <div className="w-full aspect-video rounded-lg overflow-hidden mb-6">
-            <img src={module.heroImageUrl} alt={module.title} className="w-full h-full object-cover" />
-          </div>
-        )}
+          {module.heroImageUrl && (
+            <figure className="mt-8">
+              <img src={module.heroImageUrl} alt={module.title} className="w-full max-h-64 object-cover rounded-sm" />
+            </figure>
+          )}
 
-        {(module.introduction || module.description) && (
-          <p className="text-lg text-muted-foreground leading-relaxed whitespace-pre-wrap">{module.introduction || module.description}</p>
-        )}
+          {intro && (
+            <div className="mt-8 space-y-4 text-lg leading-8 text-foreground/90">
+              <Paragraphs text={intro} className="first:first-letter:text-5xl first:first-letter:font-bold first:first-letter:float-left first:first-letter:mr-2 first:first-letter:leading-none" />
+            </div>
+          )}
 
-        {sections.map((section, index) => (
-          <Card key={index} className="overflow-hidden">
-            <button
-              onClick={() => toggleSection(index)}
-              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-muted/50 transition-colors"
-            >
-              <div><h3 className="font-semibold" style={{ color: accent }}>{section.heading || section.title}</h3>{section.subheading && <p className="text-xs text-muted-foreground">{section.subheading}</p>}</div>
-              {expandedSections[index] ? (
-                <ChevronUp className="h-5 w-5 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-5 w-5 text-muted-foreground" />
-              )}
-            </button>
-            
-            {(expandedSections[index] !== false) && (
-              <CardContent className="pt-0 pb-4">
-                {section.imageUrl && (
-                  <div className="w-full aspect-video rounded-lg overflow-hidden mb-4">
-                    <img src={section.imageUrl} alt={section.heading || section.title || ""} className="w-full h-full object-cover" />
-                  </div>
+          {sections.map((section, index) => {
+            const heading = section.heading || section.title;
+            const imageRight = index % 2 === 0;
+            return (
+              <section key={index} className="mt-10 pt-8 border-t">
+                {heading && (
+                  <h2 className="text-xl sm:text-2xl font-bold leading-snug" style={{ color: theme.accent }}>
+                    {heading}
+                  </h2>
                 )}
-                <div className="prose prose-sm dark:prose-invert max-w-none">
-                  <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{section.content}</p>
+                {section.subheading && <p className="mt-1 text-sm italic text-muted-foreground">{section.subheading}</p>}
+
+                <div className="mt-4 overflow-hidden text-[17px] leading-8 text-foreground/90 space-y-4">
+                  {section.imageUrl && (
+                    <img
+                      src={section.imageUrl}
+                      alt={heading || ""}
+                      className={`w-full sm:w-52 h-40 sm:h-40 object-cover rounded-sm mb-3 ${imageRight ? "sm:float-right sm:ml-6" : "sm:float-left sm:mr-6"}`}
+                    />
+                  )}
+                  <Paragraphs text={section.content} />
                 </div>
-                {section.callout && (
-                  <div className="mt-4">{renderCallout(section.callout)}</div>
-                )}
-              </CardContent>
-            )}
-          </Card>
-        ))}
+                {section.callout && renderCallout(section.callout)}
+              </section>
+            );
+          })}
 
-        {(module.conclusion || module.summary) && (
-          <Card className="bg-primary/5 border-primary/20">
-            <CardContent className="p-4">
-              <h3 className="font-semibold mb-2" style={{ color: accent }}>{module.conclusion ? "Conclusion" : "Summary"}</h3>
-              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{module.conclusion || module.summary}</p>
-            </CardContent>
-          </Card>
-        )}
+          {closing && (
+            <footer className="mt-12 rounded-sm p-6" style={{ background: theme.accentSoft, borderTop: `3px solid ${theme.accent}` }}>
+              <p className="text-[11px] uppercase tracking-[0.25em] mb-2" style={{ color: theme.accentDark }}>In short</p>
+              <div className="space-y-3 leading-7 text-foreground/90">
+                <Paragraphs text={closing} />
+              </div>
+            </footer>
+          )}
+        </article>
       </div>
     </div>
   );
