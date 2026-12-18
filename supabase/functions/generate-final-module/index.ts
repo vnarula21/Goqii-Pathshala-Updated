@@ -7,6 +7,12 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const IMAGE_RULES = `IMAGE DESCRIPTION RULES (apply to every imageSuggestion / heroImageSuggestion):
+- Describe ONE simple, concrete scene: people, objects, nature or abstract shapes, in a flat illustration style.
+- Image generators cannot spell, so NEVER describe anything that carries writing: no charts, graphs, infographics, diagrams, dashboards, screens, signs, posters, whiteboards, documents, books, labels, logos or speech bubbles.
+- If the source brief's image plan suggests any of these, replace it with a text-free scene that conveys the same idea (for example, a calm person at a desk instead of a stress chart).
+- Never ask for words, letters or numbers in the picture.`;
+
 interface FormatPreferences {
   numberOfSlides?: number;
   includeSpeakerNotes?: boolean;
@@ -270,7 +276,7 @@ CONTENT RULES:
 - bulletPoints must contain ONLY factual learning content
 - NEVER put image descriptions, [Image:], [Icon:], Prompt:, or Style: text inside bulletPoints, leftColumn, rightColumn, or takeaways
 - Image descriptions go ONLY in the imageSuggestion field
-${prefs.includeImages !== false ? "- For imageSuggestion, write detailed prompts describing: subject, style, colors, mood, composition" : ""}
+${prefs.includeImages !== false ? "- For imageSuggestion, write detailed prompts describing: subject, style, colors, mood, composition\n" + IMAGE_RULES : ""}
 ${prefs.includeSpeakerNotes ? "- Include detailed speaker notes for each slide" : ""}`;
     } else if (targetFormat === "Article") {
       tool = getArticleTool();
@@ -280,7 +286,7 @@ ${prefs.includeSpeakerNotes ? "- Include detailed speaker notes for each slide" 
 - Each section content should be 150-300 words minimum
 - Write engaging, flowing prose — not bullet points
 - Do NOT include any image tags, prompts, or metadata in the content text
-${prefs.includeImages !== false ? "- Provide heroImageSuggestion (top-level) and exactly one imageSuggestion for EVERY section: detailed AI image prompts (subject, style, mood), no text inside the images. Do NOT generate images yourself." : "- Leave heroImageSuggestion and every imageSuggestion empty (no images wanted)."}`;
+${prefs.includeImages !== false ? "- Provide heroImageSuggestion (top-level) and exactly one imageSuggestion for EVERY section: detailed AI image prompts (subject, style, mood), no text inside the images. Do NOT generate images yourself.\n" + IMAGE_RULES : "- Leave heroImageSuggestion and every imageSuggestion empty (no images wanted)."}`;
     } else if (targetFormat === "Document") {
       tool = getDocumentTool(prefs);
       formatInstructions = `Create a comprehensive learning document.
@@ -290,7 +296,7 @@ ${prefs.includeImages !== false ? "- Provide heroImageSuggestion (top-level) and
 - Write thorough explanations with examples
 ${prefs.includeSummaryBoxes !== false ? "- Each section MUST have a recapBox with the key takeaway" : ""}
 - Do NOT include any image tags, prompts, or metadata in the content text
-${prefs.includeImages !== false ? "- Provide exactly one imageSuggestion for EVERY section: a detailed AI image prompt (subject, style, mood), no text inside the images. Do NOT generate images yourself." : "- Leave every imageSuggestion empty (no images wanted)."}`;
+${prefs.includeImages !== false ? "- Provide exactly one imageSuggestion for EVERY section: a detailed AI image prompt (subject, style, mood), no text inside the images. Do NOT generate images yourself.\n" + IMAGE_RULES : "- Leave every imageSuggestion empty (no images wanted)."}`;
     } else if (targetFormat === "Video") {
       tool = getVideoTool();
       const durationSecs = prefs.durationSeconds || (prefs.durationMinutes ? prefs.durationMinutes * 60 : 60);

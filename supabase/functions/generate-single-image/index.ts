@@ -145,7 +145,7 @@ serve(async (req) => {
     }
 
     const cleanPrompt = prompt.replace(/\s+/g, " ").trim().slice(0, 600);
-    const fullPrompt = `Clean, modern flat vector illustration for a corporate training slide${context ? ` titled "${String(context).slice(0, 120)}"` : ""}. Soft professional colour palette, simple shapes, plenty of empty space, centered subject. Absolutely no text, letters, numbers, logos, captions or watermarks anywhere in the image. Subject: ${cleanPrompt}`;
+    const fullPrompt = `Clean, modern flat vector illustration for a corporate training slide${context ? ` titled "${String(context).slice(0, 120)}"` : ""}. Soft professional colour palette, simple shapes, plenty of empty space, centered subject. STRICT RULES: the picture contains NO text of any kind: no letters, words, numbers, labels, captions, signs, banners, posters, charts, graphs, diagrams, screens with writing, documents, books with writing, logos or watermarks. Show only people, objects, nature or simple abstract shapes with blank, unmarked surfaces. Subject: ${cleanPrompt}`;
 
     let base64Data = "";
     let ext = "jpg";

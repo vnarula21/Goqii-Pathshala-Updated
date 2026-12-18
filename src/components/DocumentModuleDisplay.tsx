@@ -163,7 +163,7 @@ export default function DocumentModuleDisplay({ module, savedModuleId, timeLimit
                 )}
               </div>
               {section.imageUrl && (
-                <img src={section.imageUrl} alt={heading || ""} className="w-full h-44 md:h-48 object-cover rounded-md self-start" />
+                <img src={section.imageUrl} alt={heading || ""} className="w-full h-auto rounded-md self-start" />
               )}
             </div>
             {((section.definitions?.length || 0) > 0 || section.recapBox) && (

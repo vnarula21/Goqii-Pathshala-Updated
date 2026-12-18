@@ -148,7 +148,7 @@ export default function EditableImage({
 
         {imageUrl ? (
           <>
-            <img src={imageUrl} alt={alt} className="w-full h-full object-cover" />
+            <img src={imageUrl} alt={alt} className="w-full h-full object-contain bg-muted/40" />
             <div
               className={cn(
                 "absolute inset-0 bg-black/50 flex items-center justify-center gap-2 transition-opacity flex-wrap p-2",

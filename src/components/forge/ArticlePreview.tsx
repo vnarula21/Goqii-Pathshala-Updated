@@ -65,7 +65,7 @@ export default function ArticlePreview({ content }: ArticlePreviewProps) {
             <img 
               src={content.heroImageUrl} 
               alt="Article hero" 
-              className="w-full h-48 object-cover"
+              className="mx-auto block w-auto h-auto max-w-full max-h-64"
             />
           </div>
         )}
@@ -95,7 +95,7 @@ export default function ArticlePreview({ content }: ArticlePreviewProps) {
                 <img 
                   src={section.imageUrl} 
                   alt={section.heading || `Section ${idx + 1}`} 
-                  className="w-full h-40 object-cover"
+                  className="mx-auto block w-auto h-auto max-w-full max-h-56"
                 />
               </div>
             )}

@@ -137,7 +137,7 @@ export default function ArticleModuleDisplay({ module, savedModuleId, timeLimitM
 
           {module.heroImageUrl && (
             <figure className="mt-8">
-              <img src={module.heroImageUrl} alt={module.title} className="w-full max-h-64 object-cover rounded-sm" />
+              <img src={module.heroImageUrl} alt={module.title} className="block mx-auto w-auto h-auto max-w-full max-h-80 rounded-sm" />
             </figure>
           )}
 
@@ -164,7 +164,7 @@ export default function ArticleModuleDisplay({ module, savedModuleId, timeLimitM
                     <img
                       src={section.imageUrl}
                       alt={heading || ""}
-                      className={`w-full sm:w-52 h-40 sm:h-40 object-cover rounded-sm mb-3 ${imageRight ? "sm:float-right sm:ml-6" : "sm:float-left sm:mr-6"}`}
+                      className={`w-full sm:w-52 h-auto rounded-sm mb-3 ${imageRight ? "sm:float-right sm:ml-6" : "sm:float-left sm:mr-6"}`}
                     />
                   )}
                   <Paragraphs text={section.content} />

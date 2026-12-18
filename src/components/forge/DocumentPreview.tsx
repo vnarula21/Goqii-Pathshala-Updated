@@ -90,7 +90,7 @@ export default function DocumentPreview({ content }: DocumentPreviewProps) {
                   <img 
                     src={section.imageUrl} 
                     alt={section.sectionTitle || `Section ${idx + 1}`} 
-                    className="w-full h-40 object-cover"
+                    className="mx-auto block w-auto h-auto max-w-full max-h-56"
                   />
                 </div>
               )}
