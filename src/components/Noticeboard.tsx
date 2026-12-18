@@ -71,7 +71,7 @@ export function AccessAction({ course, size = "default" }: { course: BoardCourse
   }
   return (
     <Button size={size} variant="outline" onClick={() => request(course.id)}>
-      <Send className="h-4 w-4 mr-1.5" />Request access
+      <Send className="h-4 w-4 mr-1.5" />{course.request_status === "rejected" ? "Request again" : "Request access"}
     </Button>
   );
 }

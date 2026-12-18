@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, UserCheck, Inbox } from "lucide-react";
+import { Loader2, UserCheck, UserX, Inbox } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,11 +8,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Req {
-  id: string; course_id: string; user_id: string; status: string; created_at: string; handled_at: string | null;
+  id: string; course_id: string; user_id: string; status: string; created_at: string; handled_at: string | null; reject_reason: string | null;
   learner: string; email: string; course: string;
 }
 
@@ -34,6 +35,8 @@ export function AccessRequestsPanel() {
   const [target, setTarget] = useState<Req | null>(null);
   const [due, setDue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [rejecting, setRejecting] = useState<Req | null>(null);
+  const [reason, setReason] = useState("");
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["access-requests"],
@@ -73,7 +76,22 @@ export function AccessRequestsPanel() {
     if (error) return toast.error("Could not give access: " + error.message);
     toast.success(`${target.learner} now has "${target.course}"`);
     setTarget(null); setDue("");
+    refresh();
+  };
+
+  const refresh = () =>
     ["access-requests", "access-requests-count", "course-assignments", "course-progress-summary", "notifications"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+  const reject = async () => {
+    if (!rejecting) return;
+    if (!reason.trim()) return toast.error("Please write a reason for the learner");
+    setSaving(true);
+    const { error } = await (supabase as any).rpc("reject_access_request", { p_request_id: rejecting.id, p_reason: reason });
+    setSaving(false);
+    if (error) return toast.error(error.message || "Could not reject the request");
+    toast.success(`${rejecting.learner} has been told. They can send the request again.`);
+    setRejecting(null); setReason("");
+    refresh();
   };
 
   if (isLoading) return <div className="py-12 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -96,7 +114,10 @@ export function AccessRequestsPanel() {
                     <p className="font-medium">{r.learner} <span className="text-muted-foreground font-normal text-sm">{r.email}</span></p>
                     <p className="text-sm">wants <span className="font-medium">{r.course}</span> · <span className="text-muted-foreground">{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</span></p>
                   </div>
-                  <Button size="sm" onClick={() => { setTarget(r); setDue(""); }}><UserCheck className="h-4 w-4 mr-1.5" />Give access</Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => { setRejecting(r); setReason(""); }}><UserX className="h-4 w-4 mr-1.5" />Reject</Button>
+                    <Button size="sm" onClick={() => { setTarget(r); setDue(""); }}><UserCheck className="h-4 w-4 mr-1.5" />Give access</Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -112,13 +133,30 @@ export function AccessRequestsPanel() {
               <Card key={r.id}>
                 <CardContent className="py-3 flex items-center gap-3 flex-wrap text-sm">
                   <span className="font-medium">{r.learner}</span><span className="text-muted-foreground">→</span><span>{r.course}</span>
-                  <Badge variant="secondary" className="ml-auto">Access given{r.handled_at ? ` · ${formatDistanceToNow(new Date(r.handled_at), { addSuffix: true })}` : ""}</Badge>
+                  {r.status === "rejected" && r.reject_reason && <span className="text-muted-foreground italic">"{r.reject_reason}"</span>}
+                  <Badge variant={r.status === "rejected" ? "outline" : "secondary"} className="ml-auto">
+                    {r.status === "rejected" ? "Rejected" : "Access given"}{r.handled_at ? ` · ${formatDistanceToNow(new Date(r.handled_at), { addSuffix: true })}` : ""}
+                  </Badge>
                 </CardContent>
               </Card>
             ))}
           </div>
         </div>
       )}
+
+      <Dialog open={!!rejecting} onOpenChange={(o) => !o && setRejecting(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject request</DialogTitle>
+            <DialogDescription>{rejecting?.learner} will get this reason as a notification and can send the request again.</DialogDescription>
+          </DialogHeader>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required), e.g. Please finish your current course first" rows={3} maxLength={300} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejecting(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={reject} disabled={saving || !reason.trim()}>{saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}Reject and notify</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <DialogContent className="max-w-md">

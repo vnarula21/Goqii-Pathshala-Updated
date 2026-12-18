@@ -26,7 +26,8 @@ export function NotificationBell() {
       case "access_granted": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
       case "module_updated":
       case "assignment_graded": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
-      case "refresher_due": return "/learner";
+      case "refresher_due":
+      case "access_denied": return "/learner";
       default: return null;
     }
   };
