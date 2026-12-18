@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/NotificationBell";
+import { LearnerShell } from "@/components/LearnerShell";
 import { cn } from "@/lib/utils";
 import { 
   Sparkles, 
@@ -125,6 +126,9 @@ export function AppSidebar({ children }: AppSidebarProps) {
       default: return "bg-muted text-muted-foreground";
     }
   };
+
+  // Learners get the top-bar, Coursera-style layout
+  if (isLearner) return <LearnerShell>{children}</LearnerShell>;
 
   return (
     <div className="flex min-h-screen w-full">

@@ -5,6 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { CheckCircle2, Play, RotateCcw, BookOpen, ChevronRight, RefreshCw } from "lucide-react";
 import { addMonths, format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { CourseCover } from "@/components/CourseCover";
 
 interface LearnerCourseCardProps {
   id: string;
@@ -43,7 +44,7 @@ export function LearnerCourseCard({
       return {
         label: "Review",
         icon: RotateCcw,
-        variant: "ghost" as const,
+        variant: "outline" as const,
       };
     }
     if (isInProgress) {
@@ -56,7 +57,7 @@ export function LearnerCourseCard({
     return {
       label: "Start",
       icon: ChevronRight,
-      variant: "secondary" as const,
+      variant: "default" as const,
     };
   };
 
@@ -64,104 +65,69 @@ export function LearnerCourseCard({
 
   return (
     <Card className={cn(
-      "group overflow-hidden transition-all duration-200 hover:shadow-md",
-      isCompleted && "bg-success-bg/50 border-[hsl(var(--success))]/20"
+      "group overflow-hidden transition-all duration-200 hover:shadow-md flex flex-col h-full",
+      isCompleted && "border-[hsl(var(--success))]/30"
     )}>
-      <Link to={`/courses/${id}`} className="flex items-center gap-3 p-3">
-        {/* Compact Thumbnail */}
-        <div className="relative h-14 w-20 flex-shrink-0 rounded-md overflow-hidden">
-          {thumbnailUrl ? (
-            <img
-              src={thumbnailUrl}
-              alt={title}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-primary/15 to-primary/5 flex items-center justify-center">
-              <BookOpen className="h-5 w-5 text-primary/50" />
-            </div>
-          )}
-          
-          {/* Status indicator overlay */}
+      <Link to={`/courses/${id}`} className="flex flex-col h-full">
+        <div className="relative aspect-video bg-muted overflow-hidden">
+          <CourseCover title={title} src={thumbnailUrl} className="group-hover:scale-105 transition-transform duration-300" />
           {isCompleted && (
-            <div className="absolute inset-0 bg-[hsl(var(--success))]/20 flex items-center justify-center">
-              <CheckCircle2 className="h-4 w-4 text-[hsl(var(--success))]" />
+            <div className="absolute top-2 right-2 bg-[hsl(var(--success))] text-white rounded-full px-2 py-0.5 text-xs font-medium flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Completed
             </div>
           )}
         </div>
 
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <h3 className="font-medium text-sm leading-tight line-clamp-1 group-hover:text-primary transition-colors">
-                {title}
-              </h3>
-              <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                {description || "No description"}
-              </p>
-            </div>
+        <div className="p-4 flex flex-col gap-2 flex-1">
+          <h3 className="font-semibold leading-snug line-clamp-2 group-hover:text-primary transition-colors">{title}</h3>
+          <p className="text-xs text-muted-foreground line-clamp-2">{description || ""}</p>
 
-            {/* Status Badge */}
-            {isCompleted && score !== undefined && (
-              <span className="text-xs font-semibold text-[hsl(var(--success))] whitespace-nowrap">
-                {score}%
-              </span>
-            )}
+          <div className="mt-auto pt-2 space-y-2">
             {isInProgress && (
-              <span className="text-xs font-medium text-primary whitespace-nowrap">
-                {progress}%
-              </span>
+              <div>
+                <Progress value={progress} className="h-1.5" />
+                <p className="text-xs text-muted-foreground mt-1">{progress}% complete</p>
+              </div>
             )}
+            {isCompleted && score !== undefined && (
+              <p className="text-xs font-semibold text-[hsl(var(--success))]">Score {score}%</p>
+            )}
+
+            <div className="flex items-center gap-2">
+              <Button variant={buttonConfig.variant} size="sm" className="h-8 px-3 text-xs" onClick={(e) => e.stopPropagation()} asChild>
+                <span><buttonConfig.icon className="h-3.5 w-3.5 mr-1" />{buttonConfig.label}</span>
+              </Button>
+
+              {/* Refresher: faded until it is due, then highlighted and clickable */}
+              {refresherDueAt && (
+                <Button
+                  variant={refresherDue ? "default" : "outline"}
+                  size="sm"
+                  className={cn(
+                    "h-8 px-2.5 text-xs",
+                    refresherDue
+                      ? "bg-amber-500 hover:bg-amber-600 text-white animate-pulse"
+                      : "opacity-40 blur-[0.6px] cursor-not-allowed"
+                  )}
+                  aria-disabled={!refresherDue}
+                  title={
+                    refresherDue
+                      ? "Time to retake this course"
+                      : `No refresher needed yet - next one opens on ${format(refresherDueAt, "d MMM yyyy")}`
+                  }
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (refresherDue) onRefresher?.();
+                  }}
+                >
+                  <RefreshCw className="h-3 w-3 mr-1" />
+                  Refresher
+                </Button>
+              )}
+            </div>
           </div>
-
-          {/* Progress Bar (inline for in-progress) */}
-          {isInProgress && (
-            <Progress value={progress} className="h-1 mt-2" />
-          )}
         </div>
-
-        {/* Refresher: faded until it is due, then highlighted and clickable */}
-        {refresherDueAt && (
-          <Button
-            variant={refresherDue ? "default" : "outline"}
-            size="sm"
-            className={cn(
-              "h-7 px-2.5 text-xs flex-shrink-0",
-              refresherDue
-                ? "bg-amber-500 hover:bg-amber-600 text-white animate-pulse"
-                : "opacity-40 blur-[0.6px] cursor-not-allowed"
-            )}
-            aria-disabled={!refresherDue}
-            title={
-              refresherDue
-                ? "Time to retake this course"
-                : `No refresher needed yet - next one opens on ${format(refresherDueAt, "d MMM yyyy")}`
-            }
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (refresherDue) onRefresher?.();
-            }}
-          >
-            <RefreshCw className="h-3 w-3 mr-1" />
-            Refresher
-          </Button>
-        )}
-
-        {/* Action Button */}
-        <Button 
-          variant={buttonConfig.variant} 
-          size="sm"
-          className="h-7 px-2.5 text-xs flex-shrink-0"
-          onClick={(e) => e.stopPropagation()}
-          asChild
-        >
-          <span>
-            <buttonConfig.icon className="h-3 w-3 mr-1" />
-            {buttonConfig.label}
-          </span>
-        </Button>
       </Link>
     </Card>
   );

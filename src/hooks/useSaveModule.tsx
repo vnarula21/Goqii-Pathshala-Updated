@@ -1,3 +1,4 @@
+import { autoThumbnailForModule } from "@/lib/thumbnails";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -83,6 +84,11 @@ export function useSaveModule() {
 
           if (tagError) throw tagError;
         }
+      }
+
+      // New module without a picture: create one in the background (never blocks saving)
+      if (!data.id && moduleId && !data.thumbnailUrl) {
+        void autoThumbnailForModule(moduleId, data.title, data.description);
       }
 
       return { id: moduleId };

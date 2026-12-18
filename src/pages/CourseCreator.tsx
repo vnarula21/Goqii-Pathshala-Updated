@@ -1,4 +1,8 @@
 import { useState, useEffect } from "react";
+import { ThumbnailPicker } from "@/components/ThumbnailPicker";
+import { CourseOrgAccess } from "@/components/CourseOrgAccess";
+import { generateThumbnail } from "@/lib/thumbnails";
+import { useUserRole } from "@/hooks/useUserRole";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Button } from "@/components/ui/button";
@@ -36,6 +40,8 @@ export default function CourseCreator() {
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
   const [selectedLevelId, setSelectedLevelId] = useState<string | undefined>();
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const { role: myRole } = useUserRole();
 
   // Load existing course data if editing
   useEffect(() => {
@@ -50,6 +56,7 @@ export default function CourseCreator() {
         );
         setIsPublished(course.is_published);
         setVisibility((course as any).visibility || "private");
+        setThumbnailUrl((course as any).thumbnail_url || null);
         setSelectedModuleIds(
           course.course_modules
             .sort((a, b) => a.order_index - b.order_index)
@@ -68,7 +75,7 @@ export default function CourseCreator() {
     }
   }, [user, authLoading, navigate]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!title.trim()) {
       toast.error("Please enter a course title");
       return;
@@ -78,8 +85,19 @@ export default function CourseCreator() {
       return;
     }
 
+    // No picture yet: make one automatically (best effort, never blocks saving)
+    let thumb = thumbnailUrl;
+    if (!thumb) {
+      try {
+        thumb = await generateThumbnail(title.trim(), description.trim());
+      } catch {
+        thumb = null;
+      }
+    }
+
     saveCourse(
       {
+        thumbnail_url: thumb || undefined,
         id: editId || undefined,
         title: title.trim(),
         description: description.trim() || undefined,
@@ -166,6 +184,13 @@ export default function CourseCreator() {
               </div>
 
               <div>
+                <Label>Course picture</Label>
+                <div className="mt-1">
+                  <ThumbnailPicker value={thumbnailUrl} onChange={setThumbnailUrl} title={title} description={description} />
+                </div>
+              </div>
+
+              <div>
                 <Label htmlFor="level">Course Level</Label>
                 <Select value={selectedLevelId} onValueChange={setSelectedLevelId}>
                   <SelectTrigger id="level" className="mt-1">
@@ -199,6 +224,12 @@ export default function CourseCreator() {
                   Control who can access this course
                 </p>
               </div>
+
+              {visibility === "private" && myRole === "admin" && (
+                editId ? <CourseOrgAccess courseId={editId} /> : (
+                  <p className="text-xs text-muted-foreground">Save the course first, then choose which organisations can see it.</p>
+                )
+              )}
 
               <div>
                 <div className="flex items-center justify-between mb-2">

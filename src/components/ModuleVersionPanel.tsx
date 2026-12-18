@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import ModuleThumbnailPanel from "@/components/ModuleThumbnailPanel";
 
 /** Shown to the module's owner / SME expert: replace with a new version, or see version status. */
 export default function ModuleVersionPanel({ module, isOwner }: { module: any; isOwner: boolean }) {
@@ -34,6 +35,7 @@ export default function ModuleVersionPanel({ module, isOwner }: { module: any; i
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
+      <ModuleThumbnailPanel module={module} isOwner={isOwner} />
       {module.version_number > 1 && <Badge variant="outline">Version {module.version_number}</Badge>}
       {superseded && (
         <>

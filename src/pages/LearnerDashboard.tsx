@@ -14,6 +14,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useGamification } from "@/hooks/useGamification";
 import { XPMeter, StreakBadge, BadgeShowcase, Leaderboard } from "@/components/gamification";
 import { PieChartCard, PieChartData } from "@/components/PieChartCard";
+import { Noticeboard, ExploreCourses } from "@/components/Noticeboard";
 import { 
   BookOpen, 
   GraduationCap, 
@@ -244,7 +245,10 @@ export default function LearnerDashboard() {
   return (
     <AppSidebar>
       <div className="min-h-screen bg-gradient-subtle">
-        <div className="container mx-auto px-3 py-4 max-w-7xl">
+        <div className="container mx-auto px-4 py-6 max-w-7xl">
+
+        {/* What's new: moving noticeboard of courses this organisation may see */}
+        <div className="mb-6"><Noticeboard /></div>
         
         {/* Compact Hero Header */}
         <div className="bg-card rounded-xl p-4 shadow-sm border mb-4">
@@ -398,7 +402,7 @@ export default function LearnerDashboard() {
                     {pendingCourses.length}
                   </Badge>
                 </div>
-                <div className="space-y-2">
+                <div className="grid sm:grid-cols-2 gap-4">
                   {pendingCourses.map((course) => (
                     <LearnerCourseCard
                       key={course.id}
@@ -426,7 +430,7 @@ export default function LearnerDashboard() {
                     {availableCourses.length}
                   </Badge>
                 </div>
-                <div className="space-y-2">
+                <div className="grid sm:grid-cols-2 gap-4">
                   {availableCourses.map((course) => (
                     <LearnerCourseCard
                       key={course.id}
@@ -454,7 +458,7 @@ export default function LearnerDashboard() {
                     {completedCourses.length}
                   </Badge>
                 </div>
-                <div className="space-y-2">
+                <div className="grid sm:grid-cols-2 gap-4">
                   {completedCourses.map((course) => (
                     <LearnerCourseCard
                       key={course.id}
@@ -473,6 +477,8 @@ export default function LearnerDashboard() {
                 </div>
               </section>
             )}
+
+            <ExploreCourses />
 
             {/* No Courses State */}
             {courses.length === 0 && (

@@ -1,3 +1,4 @@
+import { autoThumbnailForModule } from "@/lib/thumbnails";
 import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -494,7 +495,7 @@ export function useModuleForge(): UseModuleForge {
       const firstSlideImage = (() => {
         const content = module.formattedOutput?.content as any;
         const slidesArr = Array.isArray(content) ? content : content?.slides;
-        if (Array.isArray(slidesArr)) return slidesArr[0]?.imageUrl || null;
+        if (Array.isArray(slidesArr)) return slidesArr.find((x: any) => x?.imageUrl)?.imageUrl || null;
         // Article / Document: the hero picture, else the first section picture
         return content?.heroImageUrl || content?.sections?.find((x: any) => x?.imageUrl)?.imageUrl || null;
       })();
@@ -554,6 +555,9 @@ export function useModuleForge(): UseModuleForge {
       }]).select().single();
 
       if (error) throw error;
+
+      // No picture available from the content itself: create one in the background
+      if (!firstSlideImage) void autoThumbnailForModule(data.id, module.title, module.description);
 
       if (includedQuizQuestions.length > 0) {
         const { error: quizError } = await supabase.from("module_quizzes" as any).insert({
