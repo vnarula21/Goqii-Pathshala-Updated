@@ -121,7 +121,7 @@ export function Noticeboard() {
               </div>
               <div className="pt-2"><AccessAction course={c} /></div>
             </div>
-            <div className="aspect-video md:aspect-auto md:min-h-[300px] order-1 md:order-2 bg-muted">
+            <div className="relative h-48 sm:h-56 md:h-[300px] order-1 md:order-2 bg-muted overflow-hidden">
               <CourseCover title={c.title} src={c.thumbnail_url} />
             </div>
           </article>
@@ -163,7 +163,7 @@ export function ExploreCourses() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {more.map((c) => (
           <div key={c.id} className="rounded-xl border bg-card overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-            <div className="aspect-video bg-muted"><CourseCover title={c.title} src={c.thumbnail_url} /></div>
+            <div className="relative aspect-video bg-muted overflow-hidden"><CourseCover title={c.title} src={c.thumbnail_url} /></div>
             <div className="p-4 flex flex-col gap-2 flex-1">
               <h3 className="font-semibold leading-snug line-clamp-2">{c.title}</h3>
               <p className="text-xs text-muted-foreground line-clamp-2 flex-1">{c.description || ""}</p>

@@ -7,7 +7,7 @@ export function thumbnailPrompt(title: string, description?: string | null) {
   return `Cover illustration for a workplace training ${about ? "about" : "titled"} "${title}"${about ? `: ${about}` : ""}. One simple, friendly scene with people or objects that conveys the topic.`;
 }
 
-/** Every cover is stored at the same size and shape: 1280x720 (16:9) JPEG, centre-cropped. */
+/** AI pictures come out large and often square: trim to a 1280x720 (16:9) JPEG like a normal cover. */
 async function toCover(blob: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(blob);
   const W = 1280, H = 720;
@@ -42,11 +42,17 @@ export async function generateThumbnail(title: string, description?: string | nu
   }
 }
 
-/** Uploads a picture the user chose; it is resized to the standard cover shape. Returns its public URL. */
+/** Uploads a picture the user chose, exactly as it is. Returns its public URL. */
 export async function uploadThumbnail(file: File): Promise<string> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Not signed in");
   if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error("Use a PNG, JPG or WebP picture");
   if (file.size > 5 * 1024 * 1024) throw new Error("Picture must be under 5 MB");
-  return storeCover(file);
+  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
+  const path = `${u.user.id}/thumbnails/${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from("module-files").upload(path, file, { contentType: file.type, upsert: true });
+  if (error) throw error;
+  return supabase.storage.from("module-files").getPublicUrl(path).data.publicUrl;
 }
 
 /** Best effort: makes a picture for a saved module that has none. Never throws. */

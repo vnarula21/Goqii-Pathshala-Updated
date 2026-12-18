@@ -45,7 +45,7 @@ export function ThumbnailPicker({ value, onChange, title, description }: Props) 
     <div className="space-y-2">
       <div className="aspect-video w-full max-w-sm rounded-lg border bg-muted overflow-hidden flex items-center justify-center">
         {value ? (
-          <img src={value} alt="Thumbnail" className="w-full h-full object-contain" />
+          <img src={value} alt="Thumbnail" className="w-full h-full object-cover" />
         ) : (
           <div className="text-center text-muted-foreground text-xs p-4">
             <ImageIcon className="h-8 w-8 mx-auto mb-1 opacity-50" />
