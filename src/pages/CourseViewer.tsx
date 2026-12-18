@@ -1,3 +1,5 @@
+import { useMyAttemptStatus } from "@/hooks/useQuizAttempts";
+import { QuizBlockedPanel } from "@/components/QuizBlockedPanel";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -72,6 +74,7 @@ export default function CourseViewer() {
   const [addModuleDialogOpen, setAddModuleDialogOpen] = useState(false);
   const [isContentComplete, setIsContentComplete] = useState(false);
   const { progress, isLoading: progressLoading, resetProgress, updateProgress, recheckCompletion, ensureStarted } = useCourseProgress(id || "");
+  const { blockedModules, courseBlocked, refresh: refreshAttempts } = useMyAttemptStatus(id);
   const { courseAssessments, isLoading: assessmentsLoading } = useCourseAssessments(id || "");
   const { submissions } = useMySubmissions();
   const { submissions: moduleAssignmentSubs } = useMyModuleAssignmentSubmissions({ courseId: id });
@@ -267,6 +270,14 @@ export default function CourseViewer() {
   }
 
   const modules = course.course_modules;
+  // A module with no attempts left blocks the whole course.
+  const openModule = (index: number) => {
+    if (courseBlocked) {
+      toast.error("This course is blocked. Request another chance from your manager.");
+      return;
+    }
+    setActiveModuleIndex(index);
+  };
   const totalModules = modules.length;
   const totalAssessments = courseAssessments?.length || 0;
   const moduleScores = progress?.module_scores || {};
@@ -574,6 +585,17 @@ export default function CourseViewer() {
           );
         })()}
 
+        {courseBlocked && blockedModules.map((b) => (
+          <div key={b.module_id} className="mb-6">
+            <QuizBlockedPanel
+              courseId={id!}
+              status={b}
+              moduleTitle={modules.find((m: any) => m.module.id === b.module_id)?.module.title}
+              onChanged={refreshAttempts}
+            />
+          </div>
+        ))}
+
         {/* Progress Overview */}
         <Card className="mb-8">
           <CardContent className="p-6">
@@ -655,7 +677,7 @@ export default function CourseViewer() {
                     )}
                   </div>
 
-                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setActiveModuleIndex(index)}>
+                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => openModule(index)}>
                     <p className="font-medium line-clamp-1">{cm.module.title}</p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <Badge variant="outline" className="text-xs">
@@ -710,7 +732,7 @@ export default function CourseViewer() {
                       size="sm"
                       variant={completed ? "outline" : "default"}
                       className="gap-1"
-                      onClick={() => setActiveModuleIndex(index)}
+                      onClick={() => openModule(index)}
                     >
                       {completed ? (
                         <>

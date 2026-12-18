@@ -21,8 +21,11 @@ export function usePendingRequestCount() {
   const { data } = useQuery({
     queryKey: ["access-requests-count"],
     queryFn: async () => {
-      const { count } = await (supabase as any).from("course_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
-      return (count as number) || 0;
+      const [a, b] = await Promise.all([
+        (supabase as any).from("course_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        (supabase as any).from("chance_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      ]);
+      return ((a.count as number) || 0) + ((b.count as number) || 0);
     },
   });
   return data || 0;
@@ -60,6 +63,35 @@ export function AccessRequestsPanel() {
       })) as Req[];
     },
   });
+
+  const { data: chances = [] } = useQuery({
+    queryKey: ["chance-requests"],
+    queryFn: async () => {
+      const { data: reqs, error } = await (supabase as any).from("chance_requests").select("*").order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const list = (reqs || []) as any[];
+      if (!list.length) return [] as any[];
+      const [{ data: profs }, { data: courses }, { data: mods }] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, email").in("id", [...new Set(list.map((r) => r.user_id))]),
+        supabase.from("courses").select("id, title").in("id", [...new Set(list.map((r) => r.course_id))]),
+        supabase.from("modules").select("id, title").in("id", [...new Set(list.map((r) => r.module_id))]),
+      ]);
+      const pm = new Map((profs || []).map((p: any) => [p.id, p]));
+      const cm = new Map((courses || []).map((c: any) => [c.id, c.title]));
+      const mm = new Map((mods || []).map((m: any) => [m.id, m.title]));
+      return list.map((r) => ({ ...r, learner: (pm.get(r.user_id) as any)?.full_name || (pm.get(r.user_id) as any)?.email || "Learner", course: cm.get(r.course_id) || "Course", module: mm.get(r.module_id) || "Module" }));
+    },
+  });
+  const pendingChances = chances.filter((c: any) => c.status === "pending");
+  const [granting, setGranting] = useState<string | null>(null);
+  const grantChance = async (id: string) => {
+    setGranting(id);
+    const { error } = await (supabase as any).rpc("grant_extra_chance", { p_request_id: id });
+    setGranting(null);
+    if (error) return toast.error(/duplicate|unique/i.test(error.message) ? "This learner has already been given their one extra chance." : error.message);
+    toast.success("Another chance given. The learner has been told it is their last chance.");
+    ["chance-requests", "access-requests-count", "notifications", "learner-progress"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  };
 
   const pending = rows.filter((r) => r.status === "pending");
   const handled = rows.filter((r) => r.status !== "pending").slice(0, 15);
@@ -118,6 +150,32 @@ export function AccessRequestsPanel() {
                     <Button size="sm" variant="outline" onClick={() => { setRejecting(r); setReason(""); }}><UserX className="h-4 w-4 mr-1.5" />Reject</Button>
                     <Button size="sm" onClick={() => { setTarget(r); setDue(""); }}><UserCheck className="h-4 w-4 mr-1.5" />Give access</Button>
                   </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <h3 className="font-semibold mb-1">Extra chance requests ({pendingChances.length})</h3>
+        <p className="text-sm text-muted-foreground mb-3">
+          These learners used all 3 attempts on a module, so their course is blocked. You can give each learner one extra set of 3 attempts, once.
+        </p>
+        {pendingChances.length === 0 ? (
+          <Card><CardContent className="py-6 text-center text-muted-foreground text-sm">No requests for another chance</CardContent></Card>
+        ) : (
+          <div className="space-y-2">
+            {pendingChances.map((c: any) => (
+              <Card key={c.id}>
+                <CardContent className="py-3 flex items-center gap-4 flex-wrap">
+                  <div className="flex-1 min-w-[220px]">
+                    <p className="font-medium">{c.learner}</p>
+                    <p className="text-sm">blocked on <span className="font-medium">{c.module}</span> in {c.course} · <span className="text-muted-foreground">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span></p>
+                  </div>
+                  <Button size="sm" onClick={() => grantChance(c.id)} disabled={granting === c.id}>
+                    {granting === c.id && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}Give another chance
+                  </Button>
                 </CardContent>
               </Card>
             ))}

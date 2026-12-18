@@ -23,7 +23,9 @@ export function NotificationBell() {
     const m = n.metadata || {};
     switch (n.type) {
       case "assignment_submitted": return "/manager";
+      case "chance_request":
       case "access_request": return "/manager/progress?tab=requests";
+      case "chance_granted":
       case "access_granted": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";
       case "module_updated":
       case "assignment_graded": return m.course_id ? `/courses/${m.course_id}` : "/learner/courses";

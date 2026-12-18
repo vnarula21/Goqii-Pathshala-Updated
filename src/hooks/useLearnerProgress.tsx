@@ -15,6 +15,8 @@ export interface LearnerProgressData {
     is_completed: boolean;
     started_at: string;
     completed_at: string | null;
+    attempts: number;
+    blocked: boolean;
   }[];
   assessments: {
     assessment_id: string;
@@ -65,6 +67,29 @@ export function useLearnerProgress() {
           course:courses(id, title)
         `);
 
+      // Quiz attempts (RLS limits these to the manager's own organisation)
+      const [{ data: attemptRows }, { data: extRows }] = await Promise.all([
+        (supabase as any).from("quiz_attempts").select("user_id, course_id, module_id, passed"),
+        (supabase as any).from("attempt_extensions").select("user_id, course_id, module_id"),
+      ]);
+      const perModule = new Map<string, { n: number; passed: boolean }>();
+      for (const a of (attemptRows || []) as any[]) {
+        const k = `${a.user_id}|${a.course_id}|${a.module_id}`;
+        const cur = perModule.get(k) || { n: 0, passed: false };
+        cur.n += 1; cur.passed = cur.passed || a.passed;
+        perModule.set(k, cur);
+      }
+      const extended = new Set(((extRows || []) as any[]).map((e) => `${e.user_id}|${e.course_id}|${e.module_id}`));
+      const attemptInfo = (userId: string, courseId: string) => {
+        let attempts = 0, blocked = false;
+        for (const [k, v] of perModule) {
+          if (!k.startsWith(`${userId}|${courseId}|`)) continue;
+          attempts += v.n;
+          if (!v.passed && v.n >= (extended.has(k) ? 6 : 3)) blocked = true;
+        }
+        return { attempts, blocked };
+      };
+
       // Get assessment submissions
       const { data: submissions } = await supabase
         .from("assessment_submissions")
@@ -93,6 +118,7 @@ export function useLearnerProgress() {
             is_completed: cp.is_completed,
             started_at: cp.started_at,
             completed_at: cp.completed_at,
+            ...attemptInfo(learner.id, cp.course_id),
           }));
 
         const assessments = (submissions || [])

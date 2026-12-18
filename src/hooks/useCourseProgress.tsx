@@ -121,7 +121,8 @@ export function useCourseProgress(courseId: string) {
         } as CourseProgress;
       }
 
-      const completedFlag = assignmentsSatisfied;
+      // A module only counts as completed when the score reaches the pass mark (and its assignments are in).
+      const completedFlag = assignmentsSatisfied && score >= passingScore;
 
       // Update module scores — keep latest score; only mark completed when all reqs met.
       const moduleScores = {

@@ -11,6 +11,9 @@ import { useMyModuleAssignmentSubmissions } from "@/hooks/useModuleAssignmentSub
 import { selectShuffledQuizQuestions, extractQuestionsToShow } from "@/lib/quizShuffle";
 import QuizModuleDisplay from "@/components/QuizModuleDisplay";
 import { toast } from "sonner";
+import { useMyAttemptStatus, recordQuizAttempt } from "@/hooks/useQuizAttempts";
+import { QuizBlockedPanel } from "@/components/QuizBlockedPanel";
+import { AlertTriangle } from "lucide-react";
 import { Trophy } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +30,8 @@ export default function ModuleQuizPage() {
   const location = useLocation();
   const { user, loading: authLoading } = useAuth();
   const { updateProgress } = useCourseProgress(courseId || "");
+  const { statuses, refresh: refreshAttempts, isLoading: attemptsLoading } = useMyAttemptStatus(courseId);
+  const [justFinished, setJustFinished] = useState(false);
   
   // Get state passed from CourseViewer
   const state = location.state as LocationState | null;
@@ -105,6 +110,18 @@ export default function ModuleQuizPage() {
     );
   })();
 
+  const myStatus = statuses.find((s) => s.module_id === moduleId);
+  const attemptsLeft = myStatus ? Math.max(myStatus.attempt_limit - myStatus.attempts, 0) : undefined;
+  const nextAttemptNo = myStatus ? myStatus.attempts + 1 : 1;
+  const onLastAttempt = !!myStatus && nextAttemptNo === myStatus.attempt_limit;
+
+  const handleAttempt = async (percentage: number) => {
+    if (!courseId || !moduleId) return;
+    setJustFinished(true);
+    await recordQuizAttempt(courseId, moduleId, percentage);
+    await refreshAttempts();
+  };
+
   const handleQuizComplete = (score: number, isFirstAttempt: boolean) => {
     if (moduleId) {
       updateProgress({
@@ -141,7 +158,7 @@ export default function ModuleQuizPage() {
     navigate(`/courses/${courseId}`);
   };
 
-  if (authLoading || quizLoading || moduleLoading) {
+  if (authLoading || quizLoading || moduleLoading || attemptsLoading) {
     return (
       <div className="min-h-screen bg-background">
         <div className="border-b bg-card/50 px-4 py-3">
@@ -151,6 +168,22 @@ export default function ModuleQuizPage() {
         </div>
         <div className="container mx-auto px-4 py-8 max-w-2xl">
           <Skeleton className="h-64 rounded-lg" />
+        </div>
+      </div>
+    );
+  }
+
+  // All attempts used (and not just finished one): the module, and so the course, is blocked.
+  if (myStatus?.blocked && !justFinished) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="border-b bg-card/50 px-4 py-3">
+          <div className="container mx-auto">
+            <Button variant="ghost" size="sm" onClick={handleBackToCourse} className="gap-2"><ArrowLeft className="w-4 h-4" />Back to Course</Button>
+          </div>
+        </div>
+        <div className="container mx-auto px-4 py-12 max-w-xl">
+          <QuizBlockedPanel courseId={courseId!} status={myStatus} moduleTitle={effectiveTitle} onChanged={refreshAttempts} />
         </div>
       </div>
     );
@@ -203,6 +236,23 @@ export default function ModuleQuizPage() {
         </div>
       </div>
 
+      {/* Attempt counter and warnings */}
+      {myStatus && !myStatus.blocked && (
+        <div className="container mx-auto max-w-2xl px-4 pt-6">
+          <div className={`rounded-lg border p-3 text-sm flex items-start gap-2 ${onLastAttempt && myStatus.extension_used ? "border-destructive/50 bg-destructive/5 text-destructive" : onLastAttempt ? "border-amber-500/50 bg-amber-50 text-amber-900" : "bg-muted/40"}`}>
+            {onLastAttempt && <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />}
+            <span>
+              <strong>Attempt {nextAttemptNo} of {myStatus.attempt_limit}.</strong>{" "}
+              {onLastAttempt && myStatus.extension_used
+                ? "This is your LAST chance. If you do not reach the passing score, this course stays blocked."
+                : onLastAttempt
+                ? "This is your final attempt of this round. If you do not pass, the course will be blocked until your manager gives you another chance."
+                : `You need ${passingScore}% to pass.`}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Quiz Content */}
       <div className="py-8">
         <QuizModuleDisplay
@@ -216,6 +266,9 @@ export default function ModuleQuizPage() {
           assignmentCount={assignmentCount}
           onViewAssignments={handleViewAssignments}
           onContinue={handleContinue}
+          onAttempt={handleAttempt}
+          attemptsLeft={attemptsLeft}
+          blockedPanel={myStatus ? <QuizBlockedPanel courseId={courseId!} status={myStatus} moduleTitle={effectiveTitle} onChanged={refreshAttempts} /> : undefined}
         />
       </div>
     </div>

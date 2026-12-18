@@ -45,6 +45,12 @@ interface QuizModuleDisplayProps {
   assignmentCount?: number;
   onViewAssignments?: () => void;
   onContinue?: () => void;
+  /** Called once per finished attempt (before results show). Used to count attempts. */
+  onAttempt?: (percentage: number) => Promise<void>;
+  /** When set, a failing score cannot be submitted; retry only while attempts remain. */
+  attemptsLeft?: number;
+  /** Shown instead of the buttons once no attempts remain. */
+  blockedPanel?: React.ReactNode;
 }
 
 export default function QuizModuleDisplay({ 
@@ -53,7 +59,10 @@ export default function QuizModuleDisplay({
   onComplete,
   assignmentCount = 0,
   onViewAssignments,
-  onContinue
+  onContinue,
+  onAttempt,
+  attemptsLeft,
+  blockedPanel,
 }: QuizModuleDisplayProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attemptCount, setAttemptCount] = useState(0);
@@ -93,10 +102,11 @@ export default function QuizModuleDisplay({
 
   const handleSubmitQuiz = async () => {
     setSubmitted(true);
-    setShowResults(true);
     
     const score = calculateScore();
     const passed = score.percentage >= passingScore;
+    try { await onAttempt?.(score.percentage); } catch (e) { console.error("Could not record attempt:", e); }
+    setShowResults(true);
     const isFirstAttempt = isFirstAttemptRef.current;
 
     if (passed && score.percentage >= 100) {
@@ -225,11 +235,13 @@ export default function QuizModuleDisplay({
 
             {/* Action buttons row */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button variant="outline" onClick={handleRetry}>
-                <RotateCcw className="mr-2 h-5 w-5" />
-                Retry Quiz
-              </Button>
-              {assignmentCount > 0 && onViewAssignments && (
+              {!passed && attemptsLeft !== undefined && attemptsLeft <= 0 ? null : (
+                <Button variant="outline" onClick={handleRetry}>
+                  <RotateCcw className="mr-2 h-5 w-5" />
+                  Retry Quiz{!passed && attemptsLeft !== undefined ? ` (${attemptsLeft} left)` : ""}
+                </Button>
+              )}
+              {assignmentCount > 0 && onViewAssignments && (passed || attemptsLeft === undefined) && (
                 <Button 
                   variant="secondary"
                   onClick={() => {
@@ -246,9 +258,12 @@ export default function QuizModuleDisplay({
               )}
             </div>
 
+            {/* A failing score with attempts tracked can never be submitted as "done" */}
+            {!passed && attemptsLeft !== undefined && attemptsLeft <= 0 && blockedPanel}
+
             {/* Continue button */}
             <div className="pt-2">
-              {onContinue ? (
+              {!passed && attemptsLeft !== undefined ? null : onContinue ? (
                 <Button 
                   onClick={() => {
                     if (onComplete) {

@@ -106,6 +106,8 @@ export function LearnerProgressTable() {
           "Learner Name": lp.learner.full_name || "",
           "Email": lp.learner.email,
           "Course": "",
+          "Attempts": "",
+          "Blocked": "",
           "Status": rangeActive ? "No course activity in selected dates" : "No courses started",
           "Score": "",
           "Started": "",
@@ -116,6 +118,8 @@ export function LearnerProgressTable() {
         "Learner Name": lp.learner.full_name || "",
         "Email": lp.learner.email,
         "Course": course.course_title,
+        "Attempts": course.attempts,
+        "Blocked": course.blocked ? "Yes" : "",
         "Status": course.is_completed ? "Completed" : "In Progress",
         "Score": course.overall_score ?? "",
         "Started": course.started_at ? new Date(course.started_at).toLocaleDateString() : "",
@@ -331,8 +335,10 @@ export function LearnerProgressTable() {
                                     >
                                       <span className="text-sm">
                                         {course.course_title}
+                                        <span className="text-muted-foreground"> · Attempts: {course.attempts}</span>
                                       </span>
                                       <div className="flex items-center gap-2">
+                                        {course.blocked && <Badge variant="destructive">Blocked</Badge>}
                                         <Badge
                                           variant={
                                             course.is_completed
