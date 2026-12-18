@@ -149,3 +149,6 @@ All colors MUST be HSL.
 
 /* Learner portal: progress tracks are light grey, not the amber secondary colour */
 body.learner-theme [role="progressbar"] { background-color: hsl(var(--muted)); }
+
+@keyframes noticeboard-progress { from { width: 0%; } to { width: 100%; } }
+.noticeboard-progress { animation-name: noticeboard-progress; animation-timing-function: linear; animation-fill-mode: forwards; }

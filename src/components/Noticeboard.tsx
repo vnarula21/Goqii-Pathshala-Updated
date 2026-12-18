@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Globe, Lock, Play, Send, Check, BookOpen } from "lucide-react";
@@ -80,15 +80,15 @@ export function AccessAction({ course, size = "default" }: { course: BoardCourse
 export function Noticeboard() {
   const { data: courses = [] } = useNoticeboard();
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const timer = useRef<number>();
+  const SLIDE_MS = 5000;
   const slides = courses.slice(0, 8);
 
+  // Auto-advance. Depending on `index` restarts the countdown after any manual click too.
   useEffect(() => {
-    if (paused || slides.length < 2) return;
-    timer.current = window.setInterval(() => setIndex((i) => (i + 1) % slides.length), 5500);
-    return () => window.clearInterval(timer.current);
-  }, [paused, slides.length]);
+    if (slides.length < 2) return;
+    const t = window.setTimeout(() => setIndex((i) => (i + 1) % slides.length), SLIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [index, slides.length]);
 
   useEffect(() => {
     if (index >= slides.length) setIndex(0);
@@ -100,8 +100,6 @@ export function Noticeboard() {
   return (
     <section
       className="relative rounded-2xl overflow-hidden border bg-card shadow-sm"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel"
       aria-label="What's new"
     >
@@ -129,6 +127,10 @@ export function Noticeboard() {
           </article>
         ))}
       </div>
+
+      {slides.length > 1 && (
+        <div key={index} className="absolute bottom-0 left-0 h-1 bg-primary/70 noticeboard-progress" style={{ animationDuration: `${SLIDE_MS}ms` }} />
+      )}
 
       {slides.length > 1 && (
         <div className="absolute bottom-4 left-6 sm:left-10 flex items-center gap-3">
