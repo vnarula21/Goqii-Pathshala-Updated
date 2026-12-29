@@ -64,7 +64,7 @@ export function AppSidebar({ children }: AppSidebarProps) {
     if (isManager) {
       return [
         { path: "/manager", label: "Dashboard", icon: LayoutDashboard },
-        { path: "/manager/learners", label: "Learners", icon: Users },
+        { path: "/manager/learners", label: "Team Members", icon: Users },
         { path: "/courses", label: "Courses", icon: BookOpen },
         { path: "/manager/assessments", label: "Assignments", icon: ClipboardList },
         { path: "/manager/progress", label: "Progress", icon: BarChart3 },

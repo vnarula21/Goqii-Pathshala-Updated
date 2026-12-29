@@ -54,9 +54,17 @@ const App = () => (
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/library" element={<Library />} />
           <Route path="/library/:moduleId" element={<ModuleViewer />} />
-          <Route path="/create" element={<ModuleCreationHub />} />
+          <Route path="/create" element={
+            <RoleGuard allowedRoles={["admin", "sme", "sme_expert"]}>
+              <ModuleCreationHub />
+            </RoleGuard>
+          } />
           <Route path="/courses" element={<Courses />} />
-          <Route path="/courses/create" element={<CourseCreator />} />
+          <Route path="/courses/create" element={
+            <RoleGuard allowedRoles={["admin", "sme_expert"]}>
+              <CourseCreator />
+            </RoleGuard>
+          } />
           <Route path="/courses/:id" element={<CourseViewer />} />
           <Route path="/courses/:courseId/module/:moduleId/quiz" element={<ModuleQuizPage />} />
           <Route path="/courses/:courseId/module/:moduleId/assignments" element={<ModuleAssignmentsPage />} />

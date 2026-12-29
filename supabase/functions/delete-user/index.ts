@@ -77,35 +77,41 @@ serve(async (req) => {
     }
 
     if (isManager && !isAdmin) {
-      // Managers may only delete learners who belong to their own organization.
+      // Managers may delete learners of their own organization, plus module designers /
+      // SME experts of their own organization when it is enabled to create content.
       const { data: targetRole } = await adminClient
         .from('user_roles')
         .select('role')
         .eq('user_id', targetUserId)
         .single();
 
-      if (!targetRole || targetRole.role !== 'learner') {
+      const { data: managerOrg } = await adminClient
+        .from('user_organizations')
+        .select('organization_id, organizations(can_create_content)')
+        .eq('user_id', callingUserId)
+        .limit(1)
+        .maybeSingle();
+
+      const canCreateContent = !!(managerOrg as any)?.organizations?.can_create_content;
+      const allowedTargets = canCreateContent ? ['learner', 'sme', 'sme_expert'] : ['learner'];
+
+      if (!targetRole || !allowedTargets.includes(targetRole.role)) {
         return new Response(
-          JSON.stringify({ error: 'Forbidden: Managers can only delete learners' }),
+          JSON.stringify({ error: 'Forbidden: Managers can only delete learners and their own team members' }),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-
-      const { data: managerOrg } = await adminClient
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', callingUserId)
-        .single();
 
       const { data: targetOrg } = await adminClient
         .from('user_organizations')
         .select('organization_id')
         .eq('user_id', targetUserId)
-        .single();
+        .limit(1)
+        .maybeSingle();
 
       if (!managerOrg || !targetOrg || managerOrg.organization_id !== targetOrg.organization_id) {
         return new Response(
-          JSON.stringify({ error: 'Forbidden: You can only delete learners in your own organization' }),
+          JSON.stringify({ error: 'Forbidden: You can only delete people in your own organization' }),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }

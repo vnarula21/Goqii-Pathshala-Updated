@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { useLearners } from "@/hooks/useLearners";
+import { useTeam } from "@/hooks/useTeam";
 import { useLevels } from "@/hooks/useLevels";
 import { useUsers } from "@/hooks/useUsers";
 import { useUserRole, AppRole } from "@/hooks/useUserRole";
@@ -36,6 +37,8 @@ import { BulkAddLearnersDialog } from "@/components/BulkAddLearnersDialog";
 export default function UserManagement() {
   const { isAdmin } = useUserRole();
   const { learners, isLoading, toggleActive } = useLearners();
+  const { canCreateContent, team, toggleTeamActive } = useTeam();
+  const managerCanAddTeam = !isAdmin && canCreateContent;
   const { levels } = useLevels();
   const { createUser, deleteUser, bulkDeleteUsers, bulkCreateUsers, updateUserProfile, toggleUserActive, updateUserOrganizations } = useUsers();
   const [learnerToDelete, setLearnerToDelete] = useState<{ id: string; name: string } | null>(null);
@@ -131,6 +134,7 @@ export default function UserManagement() {
     role: "manager" as AppRole,
     organizationId: "",
   });
+  const [managerRole, setManagerRole] = useState<"learner" | "sme" | "sme_expert">("learner");
 
   const filteredLearners = learners.filter(
     (learner) =>
@@ -142,7 +146,7 @@ export default function UserManagement() {
     if (!newUser.email || !newUser.password || !newUser.fullName) return;
     
     // For managers (non-admin), role is always 'learner' and org is auto-assigned
-    const effectiveRole = isAdmin ? newUser.role : "learner";
+    const effectiveRole = isAdmin ? newUser.role : (managerCanAddTeam ? managerRole : "learner");
     
     // Organization is required only for admin-created users (managers auto-assign)
     const organizationId = isAdmin ? (newUser.organizationId || internalOrg?.id) : undefined;
@@ -167,6 +171,7 @@ export default function UserManagement() {
       role: "manager",
       organizationId: "",
     });
+    setManagerRole("learner");
   };
 
   const handleToggleActive = (userId: string, currentStatus: boolean) => {
@@ -241,22 +246,22 @@ export default function UserManagement() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold mb-2">
-              {isAdmin ? "User Management" : "Learner Management"}
+              {isAdmin ? "User Management" : "Team Members"}
             </h1>
             <p className="text-muted-foreground">
-              {isAdmin ? "Create and manage all users" : "Manage learners and assign levels"}
+              {isAdmin ? "Create and manage all users" : managerCanAddTeam ? "Manage your learners and the module designers and SME experts of your organization" : "Manage learners and assign levels"}
             </p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button>
                 <UserPlus className="mr-2 h-4 w-4" />
-                {isAdmin ? "Create User" : "Add Learner"}
+                {isAdmin ? "Create User" : managerCanAddTeam ? "Add team member" : "Add Learner"}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{isAdmin ? "Create New User" : "Add New Learner"}</DialogTitle>
+                <DialogTitle>{isAdmin ? "Create New User" : managerCanAddTeam ? "Add team member" : "Add New Learner"}</DialogTitle>
                 <DialogDescription>
                   {isAdmin 
                     ? "Fill in the details to create a new user account."
@@ -296,6 +301,19 @@ export default function UserManagement() {
                     This temporary password is emailed to the user, who must change it on first sign-in.
                   </p>
                 </div>
+                {managerCanAddTeam && (
+                  <div className="space-y-2">
+                    <Label htmlFor="role">Role</Label>
+                    <Select value={managerRole} onValueChange={(v) => setManagerRole(v as "learner" | "sme" | "sme_expert")}>
+                      <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="learner">Learner</SelectItem>
+                        <SelectItem value="sme">Module designer (creates modules)</SelectItem>
+                        <SelectItem value="sme_expert">SME expert (approves modules, creates courses)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {isAdmin && (
                   <div className="space-y-2">
                     <Label htmlFor="role">Role</Label>
@@ -937,6 +955,151 @@ export default function UserManagement() {
               </Card>
             </TabsContent>
           </Tabs>
+        ) : managerCanAddTeam ? (
+          <Tabs defaultValue="learners" className="space-y-6">
+            <TabsList>
+              <TabsTrigger value="learners">Learners ({learners.length})</TabsTrigger>
+              <TabsTrigger value="team">Team ({team.length})</TabsTrigger>
+            </TabsList>
+            <TabsContent value="learners">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Learners</CardTitle>
+                  <CardDescription>{filteredLearners.length} learners found</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative w-64">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search learners..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                  <Button variant="outline" onClick={() => setBulkAddOpen(true)}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Bulk Add
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {bulkBar("learners", filteredLearners)}
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {headCheckbox("learners", filteredLearners.map((l) => l.id))}
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredLearners.map((learner) => (
+                    <TableRow key={learner.id}>
+                      {rowCheckbox("learners", learner.id)}
+                      <TableCell className="font-medium">
+                        {learner.full_name || "—"}
+                      </TableCell>
+                      <TableCell>{learner.email}</TableCell>
+                      <TableCell>
+                        <Badge variant={learner.is_active ? "default" : "secondary"}>
+                          {learner.is_active ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={learner.is_active}
+                            onCheckedChange={() => handleToggleActive(learner.id, learner.is_active)}
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            {learner.is_active ? "Deactivate" : "Activate"}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setLearnerToDelete({ id: learner.id, name: learner.full_name || learner.email })}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filteredLearners.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                        No learners found
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+            </TabsContent>
+            <TabsContent value="team">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Team</CardTitle>
+                  <CardDescription>
+                    Module designers create modules and SME experts approve them and create courses. Everything they make is visible only to your organization.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Modules made</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {team.map((m) => (
+                        <TableRow key={m.id}>
+                          <TableCell className="font-medium">{m.full_name || "—"}</TableCell>
+                          <TableCell>{m.email}</TableCell>
+                          <TableCell><Badge variant="outline">{m.role === "sme" ? "Module designer" : "SME expert"}</Badge></TableCell>
+                          <TableCell>{m.module_count}</TableCell>
+                          <TableCell><Badge variant={m.is_active ? "default" : "secondary"}>{m.is_active ? "Active" : "Inactive"}</Badge></TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Switch checked={m.is_active} onCheckedChange={() => toggleTeamActive.mutate({ userId: m.id, isActive: !m.is_active })} />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setLearnerToDelete({ id: m.id, name: m.full_name || m.email })}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {team.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                            No team members yet. Use "Add team member" to create a module designer or SME expert.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         ) : (
           <Card>
             <CardHeader>
@@ -1024,9 +1187,9 @@ export default function UserManagement() {
         <AlertDialog open={!!learnerToDelete} onOpenChange={() => setLearnerToDelete(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete learner?</AlertDialogTitle>
+              <AlertDialogTitle>Delete this account?</AlertDialogTitle>
               <AlertDialogDescription>
-                This will permanently delete {learnerToDelete?.name}'s account, including their progress, submissions, and certificates. This cannot be undone.
+                This will permanently delete {learnerToDelete?.name}'s account, including their progress, submissions, certificates and anything they created. This cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

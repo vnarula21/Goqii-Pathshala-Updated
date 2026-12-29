@@ -55,9 +55,6 @@ export default function ManagerModuleBrowser() {
               Browse modules you have access to for creating courses
             </p>
           </div>
-          <Button asChild>
-            <Link to="/courses/create">Create Course</Link>
-          </Button>
         </div>
 
         {/* Filters */}

@@ -70,17 +70,29 @@ serve(async (req) => {
 
     const { email, password, fullName, role, levelId, organizationId, assignedBy } = await req.json();
 
-    // Managers can only create learners
-    if (isManager && !isAdmin && role !== 'learner') {
-      return new Response(
-        JSON.stringify({ error: 'Forbidden: Managers can only create learners' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    // Managers can create learners; designers / SME experts only if their organisation has that entitlement
+    let managerOrgId: string | null = null;
+    if (isManager && !isAdmin) {
+      const { data: mo } = await adminClient
+        .from('user_organizations')
+        .select('organization_id, organizations(can_create_content)')
+        .eq('user_id', callingUserId)
+        .limit(1)
+        .maybeSingle();
+      managerOrgId = mo?.organization_id ?? null;
+      const canCreateContent = !!(mo as any)?.organizations?.can_create_content;
+      const allowed = canCreateContent ? ['learner', 'sme', 'sme_expert'] : ['learner'];
+      if (!allowed.includes(role)) {
+        return new Response(
+          JSON.stringify({ error: role === 'learner' ? 'Forbidden' : 'Forbidden: your organisation is not enabled to create module designers or SME experts' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // For managers creating learners, get the manager's organization
     let effectiveOrgId = organizationId;
-    if (isManager && !isAdmin && role === 'learner') {
+    if (isManager && !isAdmin) {
       const { data: managerOrg, error: managerOrgError } = await adminClient
         .from('user_organizations')
         .select('organization_id')
@@ -186,7 +198,7 @@ serve(async (req) => {
     }
 
     // For learners, assign to organization (auto-assigned for managers, or specified by admin)
-    if (role === 'learner' && effectiveOrgId) {
+    if (effectiveOrgId && (role === 'learner' || (isManager && !isAdmin))) {
       const { error: orgError } = await adminClient.from('user_organizations').insert({
         user_id: newUserId,
         organization_id: effectiveOrgId,
@@ -202,7 +214,7 @@ serve(async (req) => {
     }
 
     // For non-learner roles, assign to organization if provided
-    if (role !== 'learner' && organizationId) {
+    if (role !== 'learner' && organizationId && !(isManager && !isAdmin)) {
       const { error: orgError } = await adminClient.from('user_organizations').insert({
         user_id: newUserId,
         organization_id: organizationId,
@@ -225,7 +237,7 @@ serve(async (req) => {
         fullName,
         password,
         role,
-        orgName: await orgNameById(adminClient, role === 'learner' ? effectiveOrgId : organizationId),
+        orgName: await orgNameById(adminClient, (role === 'learner' || (isManager && !isAdmin)) ? effectiveOrgId : organizationId),
         replyTo: authData.user.email ?? undefined,
       })
     );
