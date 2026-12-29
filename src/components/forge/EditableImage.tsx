@@ -1,3 +1,4 @@
+import { consumeAiCredit } from "@/lib/aiCredit";
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,6 +92,7 @@ export default function EditableImage({
     setIsGenerating(true);
     const waitToast = toast.info("Generating image… this can take up to a minute, please wait.", { duration: 60000 });
     try {
+      await consumeAiCredit("image");
       const { data, error } = await supabase.functions.invoke("generate-single-image", {
         body: { prompt, context: contextLabel },
       });

@@ -8,6 +8,8 @@ export interface Organization {
   access_type: "public" | "private";
   description: string | null;
   is_active: boolean;
+  can_create_content: boolean;
+  ai_monthly_limit: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -34,10 +36,14 @@ export function useOrganizations() {
       name,
       accessType,
       description,
+      canCreateContent,
+      aiMonthlyLimit,
     }: {
       name: string;
       accessType: "public" | "private";
       description?: string;
+      canCreateContent?: boolean;
+      aiMonthlyLimit?: number;
     }) => {
       const { data: { user } } = await supabase.auth.getUser();
       
@@ -45,6 +51,8 @@ export function useOrganizations() {
         name,
         access_type: accessType,
         description: description || null,
+        can_create_content: !!canCreateContent,
+        ...(aiMonthlyLimit !== undefined ? { ai_monthly_limit: aiMonthlyLimit } : {}),
         created_by: user?.id,
       }).select().single();
 
@@ -67,18 +75,24 @@ export function useOrganizations() {
       accessType,
       description,
       isActive,
+      canCreateContent,
+      aiMonthlyLimit,
     }: {
       id: string;
       name?: string;
       accessType?: "public" | "private";
       description?: string;
       isActive?: boolean;
+      canCreateContent?: boolean;
+      aiMonthlyLimit?: number;
     }) => {
       const updates: Record<string, unknown> = {};
       if (name !== undefined) updates.name = name;
       if (accessType !== undefined) updates.access_type = accessType;
       if (description !== undefined) updates.description = description;
       if (isActive !== undefined) updates.is_active = isActive;
+      if (canCreateContent !== undefined) updates.can_create_content = canCreateContent;
+      if (aiMonthlyLimit !== undefined) updates.ai_monthly_limit = aiMonthlyLimit;
 
       const { data, error } = await supabase
         .from("organizations")

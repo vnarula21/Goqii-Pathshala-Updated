@@ -13,6 +13,7 @@ import { ModuleCard } from "@/components/ModuleCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Search, Star, X, Library as LibraryIcon, Loader2, ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
+import { useOrganizations } from "@/hooks/useOrganizations";
 import { AppSidebar } from "@/components/AppSidebar";
 
 export default function Library() {
@@ -32,9 +33,14 @@ export default function Library() {
     setSortBy,
     favoritesOnly,
     setFavoritesOnly,
+    orgFilter,
+    setOrgFilter,
     hasMore,
     loadMore,
   } = useModuleLibrary();
+  const { organizations } = useOrganizations();
+  const orgNames: Record<string, string> = Object.fromEntries(organizations.map((o) => [o.id, o.name]));
+  const orgOptions = organizations.filter((o) => o.can_create_content);
   const { tags } = useTagManager();
   
   // SMEs and Admins can see all modules with creator info
@@ -123,6 +129,22 @@ export default function Library() {
                   className="pl-8 h-8 text-sm"
                 />
               </div>
+
+              {/* Admin: platform library vs each organisation's own modules */}
+              {isAdmin && orgOptions.length > 0 && (
+                <Select value={orgFilter} onValueChange={setOrgFilter}>
+                  <SelectTrigger className="w-[190px] h-8 text-sm">
+                    <SelectValue placeholder="Source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All modules</SelectItem>
+                    <SelectItem value="platform">Platform library</SelectItem>
+                    {orgOptions.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>{o.name} (own content)</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
               {/* Sort */}
               <Select value={sortBy} onValueChange={(value: any) => setSortBy(value)}>
@@ -227,6 +249,8 @@ export default function Library() {
                     module={module} 
                     showOwnerActions={isAdmin}
                     showCreator={showCreatorInfo}
+                    orgName={module.organization_id ? orgNames[module.organization_id] : undefined}
+                    canRequestShare={isAdmin}
                   />
                 ))}
               </div>

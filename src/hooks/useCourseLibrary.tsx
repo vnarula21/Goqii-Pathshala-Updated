@@ -34,6 +34,7 @@ export interface Course {
   created_at: string;
   updated_at: string;
   user_id: string;
+  organization_id?: string | null;
   course_modules: CourseModule[];
   course_assessments?: CourseAssessmentLink[];
   // Computed property for total assignments across all modules
@@ -42,6 +43,7 @@ export interface Course {
 
 export function useCourseLibrary() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [orgFilter, setOrgFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
   const [sortBy, setSortBy] = useState<"created_at" | "title" | "updated_at">("created_at");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -113,6 +115,8 @@ export function useCourseLibrary() {
 
   const filteredCourses = useMemo(() => {
     let result = [...courses];
+    if (orgFilter === "platform") result = result.filter((c) => !c.organization_id);
+    else if (orgFilter !== "all") result = result.filter((c) => c.organization_id === orgFilter);
 
     // Filter by search query
     if (searchQuery) {
@@ -145,11 +149,13 @@ export function useCourseLibrary() {
     });
 
     return result;
-  }, [courses, searchQuery, statusFilter, sortBy, sortOrder]);
+  }, [courses, searchQuery, statusFilter, sortBy, sortOrder, orgFilter]);
 
   return {
     courses: filteredCourses,
     allCourses: courses,
+    orgFilter,
+    setOrgFilter,
     isLoading,
     refetch,
     searchQuery,

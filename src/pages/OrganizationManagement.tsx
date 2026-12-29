@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -36,6 +37,8 @@ export default function OrganizationManagement() {
     name: "",
     accessType: "private" as "public" | "private",
     description: "",
+    canCreateContent: false,
+    aiMonthlyLimit: 300,
   });
 
   const handleOpenDialog = (org?: Organization) => {
@@ -45,10 +48,12 @@ export default function OrganizationManagement() {
         name: org.name,
         accessType: org.access_type,
         description: org.description || "",
+        canCreateContent: !!org.can_create_content,
+        aiMonthlyLimit: org.ai_monthly_limit ?? 300,
       });
     } else {
       setEditingOrg(null);
-      setOrgForm({ name: "", accessType: "private", description: "" });
+      setOrgForm({ name: "", accessType: "private", description: "", canCreateContent: false, aiMonthlyLimit: 300 });
     }
     setIsDialogOpen(true);
   };
@@ -62,18 +67,22 @@ export default function OrganizationManagement() {
         name: orgForm.name,
         accessType: orgForm.accessType,
         description: orgForm.description,
+        canCreateContent: orgForm.canCreateContent,
+        aiMonthlyLimit: orgForm.aiMonthlyLimit,
       });
     } else {
       await createOrganization.mutateAsync({
         name: orgForm.name,
         accessType: orgForm.accessType,
         description: orgForm.description,
+        canCreateContent: orgForm.canCreateContent,
+        aiMonthlyLimit: orgForm.aiMonthlyLimit,
       });
     }
 
     setIsDialogOpen(false);
     setEditingOrg(null);
-    setOrgForm({ name: "", accessType: "private", description: "" });
+    setOrgForm({ name: "", accessType: "private", description: "", canCreateContent: false, aiMonthlyLimit: 300 });
   };
 
   const handleDeleteOrganization = async (id: string, name: string) => {
@@ -173,6 +182,24 @@ export default function OrganizationManagement() {
                         : "Members can only access courses from their organization"}
                     </p>
                   </div>
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <Label htmlFor="canCreate">Can create its own content</Label>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Its managers can add their own module designers and SME experts. What they make is visible only to this organization (and to you).
+                        </p>
+                      </div>
+                      <Switch id="canCreate" checked={orgForm.canCreateContent} onCheckedChange={(v) => setOrgForm({ ...orgForm, canCreateContent: v })} />
+                    </div>
+                    {orgForm.canCreateContent && (
+                      <div className="space-y-1">
+                        <Label htmlFor="aiLimit">AI generations per month</Label>
+                        <Input id="aiLimit" type="number" min={0} value={orgForm.aiMonthlyLimit} onChange={(e) => setOrgForm({ ...orgForm, aiMonthlyLimit: Math.max(0, Number(e.target.value) || 0) })} />
+                        <p className="text-xs text-muted-foreground">Each AI module or picture counts as one. Resets every month.</p>
+                      </div>
+                    )}
+                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="orgDesc">Description (Optional)</Label>
                     <Textarea
@@ -220,6 +247,7 @@ export default function OrganizationManagement() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Access Type</TableHead>
+                    <TableHead>Content</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -257,6 +285,9 @@ export default function OrganizationManagement() {
                               </>
                             )}
                           </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {org.can_create_content ? <Badge variant="outline">Creates content</Badge> : <span className="text-muted-foreground">—</span>}
                         </TableCell>
                         <TableCell className="text-muted-foreground max-w-xs truncate">
                           {org.description || "—"}

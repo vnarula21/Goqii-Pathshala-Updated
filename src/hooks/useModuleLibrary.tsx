@@ -15,6 +15,7 @@ interface ModuleListItem {
   module_type: string;
   visibility: string;
   user_id: string;
+  organization_id: string | null;
   approval_status: string | null;
   submitted_for_review_at: string | null;
   reviewed_at: string | null;
@@ -38,6 +39,7 @@ export function useModuleLibrary() {
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "title" | "updated">("newest");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [page, setPage] = useState(1);
+  const [orgFilter, setOrgFilter] = useState<string>("all"); // all | platform | <org id>
 
   const { data: modules = [], isLoading } = useQuery({
     queryKey: ["modules", user?.id],
@@ -60,6 +62,7 @@ export function useModuleLibrary() {
           module_type,
           visibility,
           user_id,
+          organization_id,
           approval_status,
           submitted_for_review_at,
           reviewed_at,
@@ -85,6 +88,9 @@ export function useModuleLibrary() {
 
   const filteredModules = useMemo(() => {
     let result = modules;
+
+    if (orgFilter === "platform") result = result.filter((m) => !m.organization_id);
+    else if (orgFilter !== "all") result = result.filter((m) => m.organization_id === orgFilter);
 
     // Search filter
     if (searchQuery) {
@@ -130,7 +136,7 @@ export function useModuleLibrary() {
     });
 
     return result;
-  }, [modules, searchQuery, selectedTags, sortBy, favoritesOnly]);
+  }, [modules, searchQuery, selectedTags, sortBy, favoritesOnly, orgFilter]);
 
   // Paginated results
   const paginatedModules = useMemo(() => {
@@ -171,6 +177,11 @@ export function useModuleLibrary() {
     favoritesOnly,
     setFavoritesOnly: (value: boolean) => {
       setFavoritesOnly(value);
+      resetPagination();
+    },
+    orgFilter,
+    setOrgFilter: (v: string) => {
+      setOrgFilter(v);
       resetPagination();
     },
     hasMore,

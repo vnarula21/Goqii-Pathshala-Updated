@@ -1,3 +1,4 @@
+import { consumeAiCredit } from "@/lib/aiCredit";
 import { useCallback, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { DeckSlide, slideHasImage } from "@/lib/slideSpec";
@@ -11,6 +12,7 @@ export function imagePromptFor(slide: DeckSlide): string {
 
 /** Calls the edge function once. Throws an Error with the real server message. */
 export async function generateSlideImage(prompt: string, context?: string): Promise<string> {
+  await consumeAiCredit("image");
   const { data, error } = await supabase.functions.invoke("generate-single-image", { body: { prompt, context } });
   if (error) {
     let msg = error.message;

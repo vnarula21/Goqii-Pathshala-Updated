@@ -1,3 +1,4 @@
+import { consumeAiCredit } from "@/lib/aiCredit";
 import { autoThumbnailForModule } from "@/lib/thumbnails";
 import { useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -276,6 +277,7 @@ export function useModuleForge(): UseModuleForge {
     
     setIsFormatting(true);
     try {
+      await consumeAiCredit("module");
       const { data, error } = await supabase.functions.invoke("generate-final-module", {
         body: {
           moduleContent: contentToUse,

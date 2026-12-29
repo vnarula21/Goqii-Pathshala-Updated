@@ -25,7 +25,8 @@ export function usePendingRequestCount() {
         (supabase as any).from("course_access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
         (supabase as any).from("chance_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       ]);
-      return ((a.count as number) || 0) + ((b.count as number) || 0);
+      const c = await (supabase as any).from("module_share_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
+      return ((a.count as number) || 0) + ((b.count as number) || 0) + ((c.count as number) || 0);
     },
   });
   return data || 0;
@@ -63,6 +64,27 @@ export function AccessRequestsPanel() {
       })) as Req[];
     },
   });
+
+  const { data: shares = [] } = useQuery({
+    queryKey: ["share-requests"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("module_share_requests").select("*").eq("status", "pending").order("created_at", { ascending: false });
+      if (error) throw error;
+      const list = (data || []) as any[];
+      if (!list.length) return [] as any[];
+      const { data: mods } = await supabase.from("modules").select("id, title").in("id", list.map((r) => r.module_id));
+      const mm = new Map((mods || []).map((m: any) => [m.id, m.title]));
+      return list.map((r) => ({ ...r, title: (mm.get(r.module_id) as string) || "Module" }));
+    },
+  });
+
+  const respondShare = async (id: string, approve: boolean) => {
+    const { error } = await (supabase as any).rpc("respond_module_share", { p_request: id, p_approve: approve });
+    if (error) { toast.error(error.message); return; }
+    toast.success(approve ? "Shared. A copy was added to the platform library; yours stays private." : "Declined");
+    qc.invalidateQueries({ queryKey: ["share-requests"] });
+    qc.invalidateQueries({ queryKey: ["access-requests-count"] });
+  };
 
   const { data: chances = [] } = useQuery({
     queryKey: ["chance-requests"],
@@ -130,6 +152,31 @@ export function AccessRequestsPanel() {
 
   return (
     <div className="space-y-6">
+      {shares.length > 0 && (
+        <div>
+          <h3 className="font-semibold mb-1">Requests to share a module ({shares.length})</h3>
+          <p className="text-sm text-muted-foreground mb-3">
+            The platform team asked to add one of your modules to the shared library. If you agree, only a copy is shared. Your own module stays private to your organisation.
+          </p>
+          <div className="space-y-2">
+            {shares.map((r: any) => (
+              <Card key={r.id}>
+                <CardContent className="py-3 flex items-center gap-4 flex-wrap">
+                  <div className="flex-1 min-w-[220px]">
+                    <p className="font-medium">{r.title}</p>
+                    <p className="text-sm text-muted-foreground">Requested as {r.visibility} access · {formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => respondShare(r.id, false)}>Decline</Button>
+                    <Button size="sm" onClick={() => respondShare(r.id, true)}>Approve</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div>
         <h3 className="font-semibold mb-1">Waiting for you ({pending.length})</h3>
         <p className="text-sm text-muted-foreground mb-3">

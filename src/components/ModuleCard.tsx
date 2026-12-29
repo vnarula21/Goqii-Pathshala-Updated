@@ -8,6 +8,9 @@ import { useSaveModule } from "@/hooks/useSaveModule";
 import { useModuleApproval } from "@/hooks/useModuleApproval";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Building2, Share2 } from "lucide-react";
 
 interface ModuleCardProps {
   module: {
@@ -22,6 +25,7 @@ interface ModuleCardProps {
     module_type?: string;
     visibility?: string;
     user_id?: string;
+    organization_id?: string | null;
     approval_status?: string | null;
     creator?: {
       id: string;
@@ -38,6 +42,8 @@ interface ModuleCardProps {
   };
   showOwnerActions?: boolean;
   showCreator?: boolean;
+  orgName?: string;
+  canRequestShare?: boolean;
 }
 
 const moduleTypeLabels: Record<string, { label: string; icon: typeof FileText }> = {
@@ -55,7 +61,12 @@ const approvalStatusConfig: Record<string, { label: string; className: string; i
   rejected: { label: "Rejected", className: "border-destructive text-destructive", icon: XCircle },
 };
 
-export function ModuleCard({ module, showOwnerActions = true, showCreator = false }: ModuleCardProps) {
+export function ModuleCard({ module, showOwnerActions = true, showCreator = false, orgName, canRequestShare = false }: ModuleCardProps) {
+  const requestShare = async (visibility: "public" | "private") => {
+    const { error } = await (supabase as any).rpc("request_module_share", { p_module: module.id, p_visibility: visibility });
+    if (error) toast.error(error.message);
+    else toast.success("Request sent to the organisation's manager");
+  };
   const { user } = useAuth();
   const { toggleFavorite, deleteModule } = useSaveModule();
   const { submitForReview, isSubmitting } = useModuleApproval();
@@ -173,6 +184,12 @@ export function ModuleCard({ module, showOwnerActions = true, showCreator = fals
                 )}
               </div>
             )}
+            {orgName && (
+              <span className="flex items-center gap-0.5 text-primary font-medium">
+                <Building2 className="h-2.5 w-2.5" />
+                {orgName}
+              </span>
+            )}
             {showCreator && module.creator && (
               <span className="flex items-center gap-0.5">
                 <User className="h-2.5 w-2.5" />
@@ -206,6 +223,19 @@ export function ModuleCard({ module, showOwnerActions = true, showCreator = fals
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="bg-popover">
+                {canRequestShare && module.organization_id && module.approval_status === "approved" && (
+                  <>
+                    <DropdownMenuItem onClick={() => requestShare("public")}>
+                      <Share2 className="mr-2 h-3.5 w-3.5" />
+                      Ask org to share (public)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => requestShare("private")}>
+                      <Share2 className="mr-2 h-3.5 w-3.5" />
+                      Ask org to share (private)
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {canSubmitForReview && (
                   <>
                     <DropdownMenuItem onClick={handleSubmitForReview} disabled={isSubmitting}>

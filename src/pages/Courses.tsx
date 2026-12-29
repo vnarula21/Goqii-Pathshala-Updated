@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useOrganizations } from "@/hooks/useOrganizations";
 import { CourseCard } from "@/components/CourseCard";
 import { CourseAssignmentFlow } from "@/components/CourseAssignmentFlow";
 import { useCourseLibrary } from "@/hooks/useCourseLibrary";
@@ -36,6 +37,8 @@ export default function Courses() {
   const {
     courses,
     allCourses,
+    orgFilter,
+    setOrgFilter,
     isLoading,
     searchQuery,
     setSearchQuery,
@@ -45,7 +48,9 @@ export default function Courses() {
     setSortBy,
   } = useCourseLibrary();
   const { deleteCourse, isDeleting } = useSaveCourse();
-  const { role, isManager, isLearner } = useUserRole();
+  const { role, isManager, isLearner, isAdmin } = useUserRole();
+  const { organizations } = useOrganizations();
+  const orgOptions = organizations.filter((o) => o.can_create_content);
   const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
   const [assignmentDialogOpen, setAssignmentDialogOpen] = useState(false);
   
@@ -146,6 +151,21 @@ export default function Courses() {
               )}
             </SelectContent>
           </Select>
+
+          {isAdmin && orgOptions.length > 0 && (
+            <Select value={orgFilter} onValueChange={setOrgFilter}>
+              <SelectTrigger className="w-[200px]">
+                <SelectValue placeholder="Source" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All courses</SelectItem>
+                <SelectItem value="platform">Platform library</SelectItem>
+                {orgOptions.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>{o.name} (own content)</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
             <SelectTrigger className="w-[160px]">
